@@ -8,6 +8,8 @@ Open HardLight.app and choose **Crystal** or **Snowflake** in the toolbar. The p
 
 ### Snowflake
 
+[Snowflake development log · 22 builds](../README.md#snowflake-development-log)
+
 1. Bring both hands close together. Pinch each thumb and index finger.
 2. Pull the pinches apart in any direction. The six branches grow with the length of the thread, pause when you pause and retract when you move closer. The center starts forming at about 0.65 palm widths. The inner diamonds and then the outer facets on the pinch axis open as the four side branches extend in staggered diagonal pairs. Each side spine extends as a bare filament to about two thirds of the current radius before its inner diamond starts opening. The outer facet follows at about three quarters. They meet at the same radius when fully open. Reversing the pull retraces the same growth. Pull to 4 palm widths for full size. The palm scale is fixed when you start pinching.
 3. Once the snowflake is fully open, release the pinch and center either open palm behind it. Wait for **Sweep**. You can lower the other hand.
