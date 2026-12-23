@@ -47,19 +47,3 @@ function afterglow(){
  aura(pos,r*(.41-.33*ease(q)),['#edf6ffc9','#acd4ff50','#cbe8fc00'],1-ease(q));
  ctx.restore()
 }
-function pinchIndicators(){
- const s=state;
- if(![0,7].includes(s.i))return;
- const hands=s.i===7?s.seen.slice().sort((a,b)=>side*(b.palm[0]-a.palm[0])):s.hands;
- if(hands.length!==2)return;
- const contacts=s.i===0&&s.contacts?shownContacts(s.contacts,performance.now()):null;
- ctx.save();
- hands.forEach((h,k)=>{
-   const ok=s.i===7?s.restartPins?.[k]:s.pin[k];
-   const [x,y]=mapped(contacts?contacts[k].xy[4]:h.grab);
-   circle(x,y,ok?6:9,ok?'#f4fcffcf':'#efffff99');
-   if(ok)glassPoint([x,y]);
-   textAt(k?'B':'A',x,y-20,ok?'#ffffff':'#d8e8f0')
- });
- ctx.restore()
-}

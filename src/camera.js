@@ -477,42 +477,17 @@ function tracked(){
  }
  return guidedCones(s.i<=4?{...s,pose:{A,B}}:s)
 }
-function drawGrips(fans){
- const labels=['Thumb','Middle','Pinky'];
- const occupied=[];
- fans.forEach((fan,k)=>{
-   const color=k?'#dfdaff':'#afffff';
-   const row=fan.slice(1,4).map(rotate).map(project);
-   const mid=mul(add(add(row[0],row[1]),row[2]),1/3);
-   row.forEach(([x,y],j)=>{
-     if(mode===0)glassPoint([x,y],2.05);
-     else{circle(x,y,4,'#092031',true);circle(x,y,2.7,color,true)}
-     if(!marks)return;
-     const name=(k?'B ':'A ')+labels[j];
-     const dir=Math.atan2(y-mid[1],x-mid[0]);
-     let X,Y;
-     for(const off of [0,.85,-.85,1.6,-1.6,2.4,-2.4,3.14]){
-       X=clamp(x+cos(dir+off)*52,36,W-36);
-       Y=clamp(y+sin(dir+off)*32,16,H-16);
-       if(!occupied.some(([u,v])=>Math.abs(X-u)<68&&Math.abs(Y-v)<24)&&!row.some(([u,v])=>Math.abs(X-u)<30&&Math.abs(Y-v)<14))break
-     }
-     occupied.push([X,Y]);
-     line([x,y],[X,Y],color,.9);ctx.fillStyle='#09192fed';ctx.fillRect(X-32,Y-10,64,20);textAt(name,X,Y,color,12)
-   });
- });
-}
 function add3(a,b){return a.map((x,i)=>x+b[i])}
 const links=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[17,0]];
 function skeleton(){
- let s=state;if(!debug&&s.i!==0)return;
+ if(!debug)return;
+ const s=state;
  const pose=s.contacts&&s.pose&&s.i<=4?visiblePose(s):null;
  let list=s.hands.length?(pose?[pose.A,pose.B]:s.hands):s.seen;
  list.forEach((v,i)=>{
  if(!v)return;
  let pts=v.pts.map(mapped);if(s.i>=1&&s.i<=4){pts[4]=mapped(v.tips[0]);pts[8]=mapped(v.tips[1]);if(s.i>=3){pts[12]=mapped(v.tri[1]);pts[20]=mapped(v.tri[2])}}let c=s.hands.length?(i?'#bcafff':'#68efff'):'#ffffff';
- if(debug)for(let chain of links)for(let j=1;j<chain.length;j++)line(pts[chain[j-1]],pts[chain[j]],c+'94',1.6);
- if(debug)pts.forEach(([x,y],j)=>circle(x,y,(s.i===3||s.i===4?[4,12,20]:[4,8]).includes(j)?4:2,c,true));
- if(s.hands.length){let [x,y]=pts[0];circle(x,y,11,'#0d182b',true);textAt(i?'B':'A',x,y,c,13)}
+ for(let chain of links)for(let j=1;j<chain.length;j++)line(pts[chain[j-1]],pts[chain[j]],c+'94',1.6);
  })
 }
 function camUI(){
@@ -549,7 +524,7 @@ function clean(){
 let saved;
 function stopCam(error=''){
  clean();live=false;document.body.classList.remove('live');$('camera').textContent='Start camera';$('hint').textContent=manualHint;
- if(saved){({p,active,twist,marks,yaw,pitch,zoom}=saved);$('labels').classList.toggle('on',marks);setMode(saved.mode)}
+ if(saved){({p,active,twist,yaw,pitch,zoom}=saved);setMode(saved.mode)}
  $('msg').hidden=!error;$('msg').textContent=error;update()
 }
 function decode(id){const src=$(id).textContent.trim();if(Uint8Array.fromBase64)return Uint8Array.fromBase64(src);let b=atob(src),bytes=new Uint8Array(b.length);for(let i=0;i<b.length;i++)bytes[i]=b.charCodeAt(i);return bytes}
@@ -609,9 +584,9 @@ function launchModel(id,pump,delegate){
  watchWorker(id,target,20000)
 }
 async function startCam(device){
- if(!live)saved={p,active,twist,marks,yaw,pitch,zoom,mode};
+ if(!live)saved={p,active,twist,yaw,pitch,zoom,mode};
  clean();clearRates();let id=session;live=true;playing=false;drag=null;fresh();$('msg').hidden=true;
- document.body.classList.add('live');$('camera').textContent='Stop camera';marks=false;$('labels').classList.remove('on');yaw=pitch=0;zoom=1;mode=0;setMode(0);update();
+ document.body.classList.add('live');$('camera').textContent='Stop camera';yaw=pitch=0;zoom=1;mode=0;setMode(0);update();
  try{
  if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera access is unavailable. Open this page in a recent browser using HTTPS or localhost.');
  let input=await openVideo(device,id);
@@ -662,17 +637,7 @@ function drawMembrane(){
    ctx.strokeStyle='#a9faff';ctx.lineWidth=1.5;ctx.stroke();ctx.restore()
  }
  skeleton();
- const dots=span>1?[top,thumb,index]:[top,mid];
- dots.forEach(([x,y],i)=>{
-   const tint=i?'#e1cbff':'#adffff';
-   if(mode===0)glassPoint([x,y],2.2);
-   else{circle(x,y,3.4,'#15355a',true);circle(x,y,2.3,tint,true)}
-   if(!marks)return;
-   const label=i===0?'A pinch':span<=1?'B pinch':i===1?'Thumb':'Index';
-   const dir=i===0?0:Math.sign(x-mid[0])||(i===1?-1:1);
-   const X=clamp(x+dir*38,32,W-32),Y=clamp(y+(i===0?-26:16),12,H-12);
-   line([x,y],[X,Y],tint,1);ctx.fillStyle='#0c1c32ed';ctx.fillRect(X-28,Y-11,56,22);textAt(label,X,Y,tint,12)
- })
+
 }
 
 // All rotations are in radians. The forearm axis is approximated by wrist → middle MCP.

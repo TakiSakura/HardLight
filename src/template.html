@@ -6,7 +6,7 @@
 </style>
 <header><div class="brand"><svg width="32" height="38" viewBox="0 0 32 38" stroke="#6beaff" fill="#163553" stroke-width="1.4"><path d="M16 2 30 19 16 36 2 19Z"/><path d="M16 2 12 23 16 36M2 19 12 23 30 19" fill="#22739b"/></svg>HardLight <small>Crystal Studio</small></div><nav><button id="start">Play demo</button><button id="reset">Reset</button></nav></header>
 <main><article><div id="view"><canvas aria-label="Interactive 3D crystal. Drag to rotate."></canvas>
-<div class="toolbar row"><div class="modes"><button class="on">Glow</button><button>Two-tone</button><button>Wireframe</button></div><div class="tools"><button id="labels">Labels</button><button id="angle" title="Press V to switch between front and angled views">Angle</button><button id="front">Front</button></div></div>
+<div class="toolbar row"><div class="modes"><button class="on">Glow</button><button>Two-tone</button><button>Wireframe</button></div><div class="tools"><button id="angle" title="Press V to switch between front and angled views">Angle</button><button id="front">Front</button></div></div>
 <div id="hint">Drag to rotate · Scroll to zoom · Double-click to reset the view</div></div>
 <div class="info"><div class="row"><h2 id="title"></h2><span class="mono accent" id="readout"></span></div><p id="note"></p>
 <div class="player"><button id="prev" title="Previous stage" aria-label="Previous stage">◀│</button><button id="play" aria-label="Play or pause">▶</button><button id="next" title="Next stage" aria-label="Next stage">│▶</button><input id="track" aria-label="Playback position" type="range" min="0" max="7000" step="1"><output id="pct"></output><select id="speed" aria-label="Playback speed"><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option></select></div></div></article>
@@ -24,7 +24,7 @@ const stages=[
 ['Align and seal','The bases turn toward each other. As the six fingertips release, the two triangles merge into one central rim.','M16 2L3 14 16 17 29 14ZM16 30L3 18 16 21 29 18ZM16 2V17M16 21V30'],
 ['Balance on A','B moves away and the crystal floats above palm A. In camera mode, move or rotate hand A to guide it.','M16 2L6 13 16 23 26 13ZM6 13L14 15 26 13M16 2L14 15 16 23M2 24L9 29H23L30 24']
 ];
-let p=4,active=3,mode=0,marks=false,playing=false,twist=[0,0],yaw=0,pitch=0,zoom=1,W,H,dpr;
+let p=4,active=3,mode=0,playing=false,twist=[0,0],yaw=0,pitch=0,zoom=1,W,H,dpr;
 const clamp=(v,l=0,h=1)=>Math.min(h,Math.max(l,v)),ease=t=>(t=clamp(t),t*t*(3-2*t)),lerp=(a,b,t)=>a+(b-a)*t,mix=(a,b,t)=>a.map((x,i)=>lerp(x,b[i],t)),PI=Math.PI,{sin,cos}=Math;
 const pathIcon=d=>'<svg width="32" height="32" viewBox="0 0 32 32" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linejoin="round"><path d="'+d+'"/></svg>';
 stages.forEach(([name,n,d],i)=>{
@@ -56,9 +56,9 @@ function play(){if(playing){playing=false;update();return}if(p===7)p=0;playing=t
 $('play').onclick=play;$('start').onclick=()=>{seek(0);play()};$('zero').onclick=()=>{twist=[0,0];update()};
 const modes=[...document.querySelectorAll('.modes button')];
 function setMode(i){mode=i;modes.forEach((b,j)=>b.classList.toggle('on',i==j));draw()}
-modes.forEach((b,i)=>b.onclick=()=>setMode(i));$('labels').onclick=()=>{marks=!marks;$('labels').classList.toggle('on',marks);draw()};
+modes.forEach((b,i)=>b.onclick=()=>setMode(i));
 function front(){yaw=pitch=0;zoom=1;draw()}
-$('angle').onclick=()=>{yaw=-.57;pitch=.53;zoom=1;draw()};$('front').onclick=canvas.ondblclick=front;$('reset').onclick=()=>{twist=[0,0];marks=false;$('labels').classList.remove('on');front();setMode(0);seek(0)};
+$('angle').onclick=()=>{yaw=-.57;pitch=.53;zoom=1;draw()};$('front').onclick=canvas.ondblclick=front;$('reset').onclick=()=>{twist=[0,0];front();setMode(0);seek(0)};
 window.onkeydown=e=>{if(['INPUT','SELECT','BUTTON'].includes(e.target.tagName)&&e.key!=='v')return;if(e.key==='v'){if(yaw||pitch)front();else $('angle').click()}if(e.code==='Space'){e.preventDefault();play()}if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(p+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?.1:.01))}};
 let drag;canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,yaw,pitch];canvas.setPointerCapture(e.pointerId)};
 canvas.onpointermove=e=>{if(drag){yaw=drag[2]+(e.clientX-drag[0])*.009;pitch=clamp(drag[3]+(e.clientY-drag[1])*.009,-1.55,1.55);draw()}};
@@ -101,14 +101,12 @@ function rotate([x,y,z]){let u=x*cos(yaw)+z*sin(yaw),v=-x*sin(yaw)+z*cos(yaw);re
 let scale;
 function project([x,y,z]){let f=scale*12/(12-z);return [W*.5+f*x,H*.51-f*y,z]}
 function line(a,b,color,size=1,dash=[],ctx2d=ctx){ctx2d.beginPath();ctx2d.moveTo(...a.slice(0,2));ctx2d.lineTo(...b.slice(0,2));ctx2d.setLineDash(dash);ctx2d.strokeStyle=color;ctx2d.lineWidth=size;ctx2d.stroke();ctx2d.setLineDash([])}
-function circle(x,y,r,c,fill=false){ctx.beginPath();ctx.arc(x,y,r,0,PI*2);if(fill){ctx.fillStyle=c;ctx.fill()}else{ctx.strokeStyle=c;ctx.lineWidth=1;ctx.stroke()}}
-function textAt(str,x,y,color,size=11){ctx.fillStyle=color;ctx.font=size+'px Menlo,monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(str,x,y)}
 // Keep the perspective grid in its own layer. Its contents only depend on the viewport.
 const grid=document.createElement('canvas');
 grid.id='grid';grid.setAttribute('aria-hidden','true');canvas.before(grid);
 function background(){
  ctx.clearRect(0,0,W,H);
- const opacity=mode===0&&!marks?'0':'1';
+ const opacity=mode===0?'0':'1';
  if(grid.style.opacity!==opacity)grid.style.opacity=opacity
 }
 function renderGrid(){
@@ -175,14 +173,16 @@ function solid(faces){
  ctx.drawImage(buffer,0,0,width,height,left/dpr,top/dpr,width/dpr,height/dpr)
 }
 function draw(){
- if(!W)return;background();scale=Math.min(W/8.5,H/5.7)*zoom;
- let {fans,handles,hold}=geometry(p,twist),faces=[],edges=new Map(),verts=new Map();
+ if(!W)return;
+ if(live){
+  ctx.clearRect(0,0,W,H);
+  if(!state.pose||state.hide){afterglow();skeleton();return}
+ }else background();
+ scale=Math.min(W/8.5,H/5.7)*zoom;
+ if(live&&state.i<=2){drawMembrane();return}
+ const {fans}=live?tracked():preview(p,twist),faces=[],edges=new Map();
  fans.forEach((fan,k)=>{
  let points=fan.map(rotate),v=points.map(project);
- if(p>=3){
-  verts.set(k?'D':'U',v[0]);
-  if(!k||p<6)for(let j=0;j<(p>=6?3:4);j++)verts.set((p>=6?'q':k?'b':'a')+j,v[j+1])
- }
  for(let j=0;j<3;j++){
   let ids=k?[0,j+2,j+1]:[0,j+1,j+2],q=ids.map(i=>v[i]),[a,b,c]=ids.map(i=>points[i]),n=cross(sub(b,a),sub(c,a)),len=Math.hypot(...n);
   if(len>1e-8)faces.push({v:q,k,j,n:n.map(x=>x/len),z:(a[2]+b[2]+c[2])/3});
@@ -198,7 +198,6 @@ function draw(){
   if(!live&&p<=2.7){
     const [a,b,c]=[fans[0][0],fans[0][1],fans[1][1]].map(rotate).map(project);
     glassSheet(a,b,c);
-    if(!marks)for(const point of [a,b,c])glassPoint(point)
   }else glassSolid(fans,faces,edges)
  }else if(mode!==1||p<=1||p>2.69&&p<3.01){
   ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
@@ -208,26 +207,11 @@ function draw(){
   }
   ctx.restore()
  }
- if(marks&&p<2.7)for(let [idx,pos] of [fans[0][0],fans[0][1],fans[1][1]].entries()){
-    if(!idx||p>1)verts.set(['T','L','R'][idx],project(rotate(pos)))
+ if(live){
+  if(mode===0)fingerLight();
+  maskArm();
+  skeleton()
  }
- if(marks)for(let [id,[x,y]] of verts){
-  let sx=x<W/2?-1:1,sy=y<H*.51?-1:1;
-  if(id==='U'||id==='D'){sx=id==='U'?-1:1;sy=sx}
-  let ax=x+sx*19,ay=y+sy*(id.endsWith('3')?38:22);
-  line([x,y],[ax,ay],'#c6eaff88');circle(x,y,3,'#fff',true);ctx.fillStyle='#101e32';ctx.fillRect(ax-12,ay-9,24,18);textAt(id,ax,ay,'#fff',12)
- }
- handles.forEach((v,k)=>{
-   if(mode===0&&!marks&&!debug)return;
-   if(!k&&hold>.97)return;
-   let [x,y]=project(rotate(v)),color=k?'#baadff':'#6cecff';ctx.save();ctx.globalAlpha=k?1:1-hold;
-   if(k&&hold>.1){ctx.beginPath();ctx.ellipse(x,y,scale*.56,scale*.072,0,0,2*PI);ctx.strokeStyle='#88dfff8c';ctx.stroke()}
-   circle(x,y,8,color);circle(x,y,3,'#fff',true);
-   let dx=p<2.6?0:(x<W/2?-1:1)*24,dy=p<2.6?(k?20:-20):0;
-   if(p<.1)dx=k?16:-16;
-   if(marks){dx=(k?1:-1)*22;dy=k?29:-29}
-   textAt(k?'B':'A',x+dx,y+dy,color,13);ctx.restore()
- });
 }
 function resize(){let r=canvas.getBoundingClientRect();W=r.width;H=r.height;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);img=depth=rgba=null;buffer.width=buffer.height=1;ctx.setTransform(dpr,0,0,dpr,0,0);renderGrid();update()}
 new ResizeObserver(resize).observe(canvas);resize()
