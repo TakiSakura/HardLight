@@ -1,5 +1,7 @@
 # HardLight
 
+**Snowflake · macOS 0.5.21** — [Build and run the native app](native/README.md) on Apple silicon. Pinch to draw a snowflake, sweep your palm to grow a curved chain, then close your fist to shatter it. The browser demo below features Crystal mode.
+
 [**Try HardLight in your browser**](https://takisakura.github.io/HardLight/)
 
 Pinch a thread of light between your fingers, stretch it into a triangle, then turn your wrists to fold it into a translucent blue crystal. Balance it on your palm and close your fist to make it disappear.
