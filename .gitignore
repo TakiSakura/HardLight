@@ -1,0 +1,13 @@
+.DS_Store
+__pycache__/
+node_modules/
+.env*
+*.mov
+*.mp4
+*.zip
+HardLight-*.html
+使用说明*.md
+src/package/*.map
+src/package/*.mjs
+src/package/*.d.ts
+src/package/wasm/*nosimd*

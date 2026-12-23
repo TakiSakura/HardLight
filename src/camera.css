@@ -1,0 +1,37 @@
+#camera{color:#071927;background:#69e8ff;font-weight:600}
+#msg{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#202c41;color:white;padding:14px;border:1px solid #46617e;border-radius:10px;max-width:90vw;z-index:10}
+video,#livePanel,.live aside>:not(#livePanel),.live .player,.live #start,.live #front,.live #angle{display:none}
+.live video{display:block;width:100%;height:100%;position:absolute;object-fit:contain;transform:scaleX(-1)}
+.live canvas{cursor:default}
+.live #livePanel{display:block}
+.live #camera{color:#ffbbb8;background:#40262f}
+.live .tools,.live #hint{background:#091425de;border-radius:8px;color:#d5e5ff}.live #hint{width:auto;left:50%;transform:translateX(-50%);padding:6px 10px;white-space:nowrap}
+.live .info p{margin-bottom:0}
+#livePanel p,#metrics{color:#9eb2c9;font-size:13px;line-height:1.8}
+#device{width:100%;background:#1c2c41;margin-bottom:24px;text-overflow:ellipsis}
+#guide{margin:12px 0}#guide div{display:flex;align-items:center;gap:12px;color:#869bb5;padding:11px 10px;border-radius:8px}#guide .current{color:#75edff;background:#13374b}#guide .done{color:#bdd5ec}
+#guide small{min-width:22px}#metrics{border-top:1px solid #2c4057;padding-top:10px}
+#livePanel .pair button{border:1px solid #2e465e}
+@media(max-width:500px){header .brand{font-size:0}header .brand svg{width:24px}.live #hint{bottom:6px}.live .info{min-height:110px}}
+.camButtons{display:flex;gap:10px;margin:14px 0}.camButtons button{border:1px solid #284457}.live .info{padding:12px 22px}.live .info p{margin-top:4px}
+
+.maskOpt{display:flex;align-items:center;gap:7px;color:#b7cde0;font-size:13px;margin:-8px 0 20px}.maskOpt input{appearance:auto;width:16px;accent-color:var(--a);margin:0}
+@media(min-width:851px){.live main{min-height:510px}.live #view{min-height:325px}.live #guide div{padding:8px 10px}}
+#meter{height:4px;background:#24374a;margin:16px 2px 6px;border-radius:4px;overflow:hidden}#meter i{display:block;height:100%;background:linear-gradient(90deg,#68edff,#a3acff);transition:width .09s}
+#metrics{border:0;padding-top:3px}.live #hint{bottom:5px;color:#adf5ff;pointer-events:none}
+
+#device{margin-bottom:6px}
+#format{font:12px system-ui;color:#b0c5de;text-align:left;min-height:17px}
+#rates{display:flex;justify-content:space-between;gap:5px;padding:8px 0 10px;border-bottom:1px solid #20344a;margin:0 0 20px;font:12px system-ui;color:#a6bdd8}
+#rates b{color:#78f4fc;font:600 15px ui-monospace,monospace}
+#rates span:nth-child(2) b{color:#b7b7ff}
+#rates span:last-child b{color:#e1f2ff}
+#prism{color:#a9f7ff;border:1px solid #2e5065;background:linear-gradient(112deg,#113445,#232847)}
+.live #prism{display:none}
+@media(max-width:670px){header .brand small{display:none}#prism{padding:6px 7px}nav{gap:3px}}
+@media(max-width:445px){#study{display:none}header .brand{display:none}header nav{width:100%;justify-content:space-evenly}}
+@media(min-width:851px) and (max-height:880px){.live #guide div{padding:6px 9px}.camButtons{margin:9px 0}.maskOpt{margin-bottom:12px}#guide{margin:8px 0}}
+#livePanel #rates{margin-bottom:6px}
+#engine{font:12px system-ui;color:#a6bdd8;margin-bottom:22px;font-variant-numeric:tabular-nums}
+#grid{pointer-events:none}.live #grid{display:none}
+#engine{margin-bottom:3px}#timings{font:12px system-ui;color:#9fb3cc;margin-bottom:22px}

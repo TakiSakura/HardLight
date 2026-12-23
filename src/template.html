@@ -1,0 +1,234 @@
+<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>HardLight · 硬光折叠实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080e18;color:#eaf3ff;font:14px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;--a:#63e7ff;--mut:#8e9eb5;--line:#223044}button,select{font:inherit;color:inherit;cursor:pointer;border:none;background:none;border-radius:7px;padding:8px 12px;white-space:nowrap}button:hover,select:hover{background:#23334b;color:white}button:disabled{opacity:.35}button:focus-visible,input:focus-visible{outline:2px solid #75ddff}header,nav,.row,.modes,.player,.brand,.stage,.pair{display:flex;align-items:center}header,.row{justify-content:space-between}header{height:72px;border-bottom:1px solid var(--line);padding:0 3vw;background:#0c131f}.brand{gap:12px;font-size:19px;font-weight:650;letter-spacing:.4px}.brand small{font-weight:400;border-left:1px solid #334057;padding-left:16px;color:#a9b9cd;font-size:14px}.mono,output,small{font:12px ui-monospace,Menlo,monospace;letter-spacing:.5px;color:var(--mut)}svg{vertical-align:middle;flex-shrink:0}nav{gap:10px}nav button,.modes{border:1px solid #2c3a4f;background:#101b2b}main{display:grid;grid-template-columns:minmax(0,1fr) 345px;height:calc(100dvh - 72px);min-height:660px}article{min-width:0;display:flex;flex-direction:column}#view{position:relative;flex:1;min-height:380px;overflow:hidden;background:radial-gradient(ellipse at 50% 51%,#10243f,#091321 55%,#080f1a)}canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.toolbar{position:absolute;left:24px;right:24px;top:22px;pointer-events:none}.toolbar>*{pointer-events:auto}.modes{padding:3px;border-radius:9px}.modes button{color:#9faec3;font-size:13px}.modes .on,.on{background:#1b364b;color:#85edff}.tools{display:flex;gap:4px}#hint{position:absolute;bottom:20px;width:100%;text-align:center;font-size:12px;color:#8396b1;pointer-events:none}.info{padding:18px 28px 23px;border-top:1px solid var(--line);background:#0c1422}.info h2{font-size:19px;margin:0;letter-spacing:1px}.info p{font-size:14px;color:#a8b9ce;line-height:1.65;margin:8px 0 18px;min-height:23px}.player{gap:12px}.player button{padding:8px}.player #play{background:var(--a);color:#082132;border-radius:50%;width:38px;height:38px;flex:none}.player select{font:13px monospace;background:#172336;padding:8px}.player output{min-width:42px;text-align:right}aside{background:#101826;border-left:1px solid var(--line);padding:24px 21px;overflow:auto}h3{font-size:16px;margin:0}aside>div:first-child{margin:0 4px 16px}#steps{display:grid;gap:4px}.stage{gap:14px;padding:9px 11px;border-radius:10px;border:1px solid transparent;color:#9caec4;cursor:pointer}.stage.sel{border-color:#28546b;background:#112a3e;color:var(--a)}.stage:hover{background:#19283c}.stage button{padding:0;text-align:left;font-weight:550;color:#dce8f7;font-size:14px;background:transparent}.stage.sel button,.sel output,.accent{color:var(--a)}.control{flex:1;min-width:0}.stage small{margin-right:9px}input{display:block;appearance:none;background:transparent;width:100%;height:18px;margin:4px 0 0;cursor:pointer;min-width:0}input::-webkit-slider-runnable-track{height:4px;background:linear-gradient(to right,var(--fill,#52cfe6) var(--v),#2a394e var(--v));border-radius:4px}input::-webkit-slider-thumb{appearance:none;width:12px;height:12px;background:#dbf7ff;border-radius:50%;margin-top:-4px;box-shadow:0 0 0 2px #142b3e}input::-moz-range-track{height:4px;background:#384e69}input::-moz-range-progress{background:var(--a)}input::-moz-range-thumb{border:none;background:white;width:12px;height:12px;border-radius:50%}#track{flex:1;height:24px;margin:0}#track::-webkit-slider-runnable-track{height:6px;background:repeating-linear-gradient(90deg,transparent 0 calc(100% / 7 - 2px),#0c1422 calc(100% / 7 - 2px) calc(100% / 7)),linear-gradient(to right,#62deef var(--v),#2a394e var(--v))}#track::-webkit-slider-thumb{width:14px;height:14px}.wing{border-top:1px solid #263346;margin:16px 3px 0;padding-top:14px}.wing button{color:#92a7c1;font-size:12px;padding:5px}.pair{gap:15px;margin:10px 0}.pair label{flex:1;font-size:13px;color:#b6c7d9}.pair label+label{--fill:#999aff}.wing p{font-size:12px;color:#879ab2;line-height:1.6;margin-bottom:0}#pct{font-size:13px}.collapsed{display:none!important}
+@media(max-width:850px){main{grid-template-columns:1fr;height:auto}#view{height:51vh;flex:none;min-height:340px}aside{border:0;border-top:1px solid var(--line)}#steps{grid-template-columns:1fr 1fr}.info{padding:16px}.toolbar{left:12px;right:12px;top:12px}.tools button,.modes button{padding:7px;font-size:12px}.brand small{display:none}header{height:60px}.stage{gap:8px;padding:8px}.stage svg{display:none}.stage small{margin-right:4px}.player{gap:5px}.player button{padding:5px}.info p{min-height:45px}.stage button{font-size:13px}nav{gap:3px}nav button{font-size:12px;padding:7px}.brand{font-size:16px;gap:5px}}
+@media(max-width:455px){.toolbar{flex-wrap:wrap;gap:4px}.toolbar button{padding:6px 5px}.tools{gap:0}.toolbar{left:7px;right:7px}.stage{padding:6px 2px}.info{padding:12px}#view{min-height:355px}.player output{display:none}.stage small{display:none}aside{padding:15px}.tools button,.modes button{font-size:11px}}
+</style>
+<header><div class="brand"><svg width="32" height="38" viewBox="0 0 32 38" stroke="#6beaff" fill="#163553" stroke-width="1.4"><path d="M16 2 30 19 16 36 2 19Z"/><path d="M16 2 12 23 16 36M2 19 12 23 30 19" fill="#22739b"/></svg>HardLight <small>硬光折叠实验室</small></div><nav><button id="start">从头演示</button><button id="reset">重置</button></nav></header>
+<main><article><div id="view"><canvas aria-label="可旋转的三维硬光面"></canvas>
+<div class="toolbar row"><div class="modes"><button class="on">硬光</button><button>双色实体</button><button>线框</button></div><div class="tools"><button id="labels">顶点标记</button><button id="angle" title="按 V 切换正视和斜视">斜视图</button><button id="front">正视图</button></div></div>
+<div id="hint">拖动旋转　·　滚轮缩放　·　双击复位视角</div></div>
+<div class="info"><div class="row"><h2 id="title"></h2><span class="mono accent" id="readout"></span></div><p id="note"></p>
+<div class="player"><button id="prev" title="上一阶段" aria-label="上一阶段">◀│</button><button id="play" aria-label="播放或暂停">▶</button><button id="next" title="下一阶段" aria-label="下一阶段">│▶</button><input id="track" aria-label="总进度" type="range" min="0" max="7000" step="1"><output id="pct"></output><select id="speed" aria-label="演示速度"><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option></select></div></div></article>
+<aside><div class="row"><h3>动作分解</h3><span class="mono">07 STAGES</span></div><div id="steps"></div>
+<div class="wing"><div class="row"><h3>独立翻腕</h3><button id="zero">两翼归零</button></div><div class="pair"></div><p>在编织、回卷和封合时调整。其他阶段调节将跳到横展。A 为牵引翼，B 为承托翼。封合前，手腕对接缝的影响逐渐减弱。</p></div>
+</aside></main>
+<script>
+const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+const stages=[
+['抽线','A 向上提，B 留在下方。两端的距离决定光丝长度。','M16 3V29M12 7L16 3 20 7M10 29H22'],
+['撑面','上端保持不动，底边向两侧撑开。向回拖动可以把光膜收成一根线。','M16 3L3 27H29ZM16 3V27'],
+['收拢换握','顶点下落，底边收窄。A、B 从上下牵引转为分别抓住两翼的外缘。','M4 10L14 16 4 22M28 10L18 16 28 22M12 5L16 10 20 5M12 27L16 22 20 27'],
+['横展编织','两翼分别展开成三片，内尖保留小缝。试着只转动 A 翼，观察宽面下的折痕。','M2 7L15 16 2 24ZM30 8L17 16 30 26ZM2 19L15 16M30 20L17 16'],
+['翻腕回卷','外缘先翻起，再向内回卷。两个内尖逐渐移向上、下两端，接缝仍可打开。','M3 12L12 3 16 13 6 22ZM29 20L20 29 16 19 26 10ZM3 12L16 13M29 20L16 19'],
+['对齐封合','两手释放牵引，外缘依次对齐。每翼首尾相接，上下两圈合为三个腰点。','M16 2L3 14 16 17 29 14ZM16 30L3 18 16 21 29 18ZM16 2V17M16 21V30'],
+['掌上交接','A 撤离，B 接管。六张面保持闭合，光体在承托点上方有限转动后停稳。','M16 2L6 13 16 23 26 13ZM6 13L14 15 26 13M16 2L14 15 16 23M2 24L9 29H23L30 24']
+];
+let p=4,active=3,mode=0,marks=false,playing=false,twist=[0,0],yaw=0,pitch=0,zoom=1,W,H,dpr;
+const clamp=(v,l=0,h=1)=>Math.min(h,Math.max(l,v)),ease=t=>(t=clamp(t),t*t*(3-2*t)),lerp=(a,b,t)=>a+(b-a)*t,mix=(a,b,t)=>a.map((x,i)=>lerp(x,b[i],t)),PI=Math.PI,{sin,cos}=Math;
+const pathIcon=d=>'<svg width="32" height="32" viewBox="0 0 32 32" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linejoin="round"><path d="'+d+'"/></svg>';
+stages.forEach(([name,n,d],i)=>{
+ let box=document.createElement('div');box.className='stage';box.innerHTML=pathIcon(d)+'<div class="control"><div class="row"><button><small>0'+(i+1)+'</small>'+name+'</button><output></output></div><input type="range" min="0" max="1000" step="1" aria-label="'+name+'"></div>';
+ $('steps').append(box);box.querySelector('input').oninput=e=>seek(i+e.target.value/1000,i);
+ box.onclick=e=>{if(e.target.tagName!='INPUT')seek(i+1,i)}
+});
+const boxes=[...document.querySelectorAll('.stage')];
+['A','B'].forEach((a,i)=>{let l=document.createElement('label');l.innerHTML='<span class="row">'+a+' 翼<output>0°</output></span><input type="range" min="-75" max="75" value="0">';document.querySelector('.pair').append(l);
+l.querySelector('input').oninput=e=>{twist[i]=+e.target.value;seek(p<=3||p>=6?4:p,p<=3||p>=6?3:active)}});
+function range(input,val){input.value=val;input.style.setProperty('--v',100*(val-input.min)/(input.max-input.min)+'%')}
+let lastControls=-Infinity,shownStage=-1;
+function update(){
+ // Keep the timeline moving at screen refresh rate without rebuilding the sidebar each frame.
+ const now=performance.now();
+ if(playing&&shownStage===active&&now-lastControls<1000/30){draw();return}
+ lastControls=now;shownStage=active;
+ boxes.forEach((b,i)=>{let f=clamp(p-i);b.classList.toggle('sel',i===active);range(b.querySelector('input'),Math.round(f*1000));b.querySelector('output').textContent=Math.round(f*100)+'%'});
+ document.querySelectorAll('.pair label').forEach((l,i)=>{range(l.querySelector('input'),twist[i]);l.querySelector('output').textContent=twist[i]+'°'});
+ $('title').textContent='0'+(active+1)+'  /  '+stages[active][0];$('note').textContent=stages[active][1];
+ $('readout').textContent=p>=6?'5 顶点 · 9 棱 · 6 面':p>=3?'双翼 · 6 面片':p>1?'单层光膜':'牵引光丝';
+ range($('track'),Math.round(p*1000));$('pct').textContent=Math.round(p*100/7)+'%';$('play').textContent=playing?'Ⅱ':'▶';draw()
+}
+function seek(x,i){playing=false;p=clamp(x,0,7);active=i??clamp(Math.ceil(p)-1,0,6);update()}
+$('track').oninput=e=>seek(e.target.value/1000);$('prev').onclick=()=>seek(Math.max(0,Math.ceil(p)-1));$('next').onclick=()=>seek(Math.floor(p)+1);
+let last=0,raf;
+function frame(now){if(!playing)return;p=Math.min(7,p+Math.min(70,now-last)/2600*parseFloat($('speed').value));last=now;active=clamp(Math.ceil(p)-1,0,6);if(p===7)playing=false;update();if(playing)raf=requestAnimationFrame(frame)}
+function play(){if(playing){playing=false;update();return}if(p===7)p=0;playing=true;last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)}
+$('play').onclick=play;$('start').onclick=()=>{seek(0);play()};$('zero').onclick=()=>{twist=[0,0];update()};
+const modes=[...document.querySelectorAll('.modes button')];
+function setMode(i){mode=i;modes.forEach((b,j)=>b.classList.toggle('on',i==j));draw()}
+modes.forEach((b,i)=>b.onclick=()=>setMode(i));$('labels').onclick=()=>{marks=!marks;$('labels').classList.toggle('on',marks);draw()};
+function front(){yaw=pitch=0;zoom=1;draw()}
+$('angle').onclick=()=>{yaw=-.57;pitch=.53;zoom=1;draw()};$('front').onclick=canvas.ondblclick=front;$('reset').onclick=()=>{twist=[0,0];marks=false;$('labels').classList.remove('on');front();setMode(0);seek(0)};
+window.onkeydown=e=>{if(['INPUT','SELECT','BUTTON'].includes(e.target.tagName)&&e.key!=='v')return;if(e.key==='v'){if(yaw||pitch)front();else $('angle').click()}if(e.code==='Space'){e.preventDefault();play()}if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(p+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?.1:.01))}};
+let drag;canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,yaw,pitch];canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{if(drag){yaw=drag[2]+(e.clientX-drag[0])*.009;pitch=clamp(drag[3]+(e.clientY-drag[1])*.009,-1.55,1.55);draw()}};
+canvas.onlostpointercapture=canvas.onpointerup=()=>drag=null;canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0015),.45,2.7);draw()};
+// Local coordinates: +y up. Both fans use the same rim basis and opposite winding.
+function geometry(t,wrists){
+ const lift=ease(t),spread=ease(t-1),grip=ease(t-2),open=ease((t-3)*1.4),bloom=ease((t-3.17)/.83);
+ const curl=ease(t-4),turn=ease((t-4)/.79),seal=ease(t-5),join=ease((t-5.18)/.82),hold=ease(t-6);
+ let top=[0,lerp(-1.35,1.64,lift)*(1-grip),0],base=[0,-1.35*(1-grip),0],width=1.86*spread*(1-grip);
+ let fans=[],handles=[top,base],h=1.48,R=.96*h;
+ let rot=hold*1.56;
+ for(let k=0;k<2;k++){
+  let s=k?1:-1;
+  const a=turn*PI/2,tip=[s*(.055+.055*open)*(1-turn),-s*(h*turn+.035*(1-turn)),0];
+  let radius=lerp(.032,.16+.54*bloom,open);
+  radius=lerp(radius,1.03,curl);radius=lerp(radius,R,seal);
+  let cx=s*lerp(.23,3.05,open),cy=-s*.10*open;
+  cx=lerp(cx,s*1.36,curl)*(1-seal);cy=lerp(cy,-s*.24,curl)*(1-join);
+  let apex=mix(top,tip,ease((t-2.7)/.3)),rim=[];
+  const angles=[.18,1.96,3.04,4.57];
+  for(let j=0;j<4;j++){
+   let initial=[s*width*(1-j/3),base[1],0];
+   let angle=lerp(angles[j]+ .62*sin(PI*turn)*(k?-.7:1),-.36+j*PI*.5,turn)+wrists[k]*PI/180*bloom;
+   angle=lerp(angle,-.36+j*PI*2/3,seal)+rot;
+   let r=radius*cos(angle),z=radius*sin(angle);
+   let x=cx-sin(a)*r+s*[.03,.28,-.26,-.42][j]*open*(1-turn);
+   let y=cy+cos(a)*r;
+   let end=[x,y,z];
+   if(t>=6&&j===3)end=rim[0].slice();
+   rim.push(mix(initial,end,ease((t-2.7)/.3)))
+  }
+  if(t>=3)handles[k]=mix(rim[0],k?[0,-1.97,.08]:[-3.55,1.28,-.45],ease((t-5.04)/(k?1.4:1.83)));
+  else handles[k]=mix(handles[k],rim[0],ease((t-2.7)/.3));
+  fans.push([apex,...rim]);
+ }
+ return {fans,handles,hold};
+}
+const sub=(a,b)=>a.map((x,i)=>x-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+function rotate([x,y,z]){let u=x*cos(yaw)+z*sin(yaw),v=-x*sin(yaw)+z*cos(yaw);return [u,y*cos(pitch)-v*sin(pitch),y*sin(pitch)+v*cos(pitch)]}
+let scale;
+function project([x,y,z]){let f=scale*12/(12-z);return [W*.5+f*x,H*.51-f*y,z]}
+function line(a,b,color,size=1,dash=[],ctx2d=ctx){ctx2d.beginPath();ctx2d.moveTo(...a.slice(0,2));ctx2d.lineTo(...b.slice(0,2));ctx2d.setLineDash(dash);ctx2d.strokeStyle=color;ctx2d.lineWidth=size;ctx2d.stroke();ctx2d.setLineDash([])}
+function circle(x,y,r,c,fill=false){ctx.beginPath();ctx.arc(x,y,r,0,PI*2);if(fill){ctx.fillStyle=c;ctx.fill()}else{ctx.strokeStyle=c;ctx.lineWidth=1;ctx.stroke()}}
+function textAt(str,x,y,color,size=11){ctx.fillStyle=color;ctx.font=size+'px Menlo,monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(str,x,y)}
+// Keep the perspective grid in its own layer. Its contents only depend on the viewport.
+const grid=document.createElement('canvas');
+grid.id='grid';grid.setAttribute('aria-hidden','true');canvas.before(grid);
+function background(){
+ ctx.clearRect(0,0,W,H);
+ const opacity=mode===0&&!marks?'0':'1';
+ if(grid.style.opacity!==opacity)grid.style.opacity=opacity
+}
+function renderGrid(){
+ grid.width=canvas.width;grid.height=canvas.height;
+ const ctx=grid.getContext('2d');
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ const stroke=(a,b,color,size,dash)=>line(a,b,color,size,dash,ctx);
+ const center=W/2,mid=H*.51;
+ for(let i=-10;i<=10;i++)stroke([center+i*55,mid+H*.17],[center+i*146,H+5],'#38547825');
+ for(let i=0;i<9;i++){let y=mid+H*(.17+.012*i+.004*i*i);stroke([0,y],[W,y],'#425b7929')}
+ for(let x=center%32;x<W;x+=32)for(let y=mid%32;y<H*.66;y+=32){ctx.fillStyle='#7198c327';ctx.fillRect(x,y,1.3,1.3)}
+ stroke([center,80],[center,H-50],'#79b8e825',1,[3,7]);stroke([20,mid],[W-20,mid],'#79b8e81c',1,[3,7]);
+ for(let x of [21,W-21])for(let j=-4;j<=4;j++){let y=mid+25*j;stroke([x,y],[x+(x<W/2?1:-1)*(j?4:10),y],'#7593b35c')}
+}
+// Depth-buffered two-color inspection. Rasterize the six triangles at display resolution.
+const buffer=document.createElement('canvas'),bc=buffer.getContext('2d');
+let img,depth,rgba;
+// Convert to the native byte order once per face, including ImageData rounding.
+const swatch=new Uint8ClampedArray(4),word=new Uint32Array(swatch.buffer);
+function packed(r,g,b){swatch.set([r,g,b,255]);return word[0]}
+const edgeColor=packed(220,220,220);
+function solid(faces){
+ if(!faces.length)return;
+ // Reuse a tile covering the projected object, with a little slack for hand movement.
+ const pts=faces.flatMap(face=>face.v);
+ const xs=pts.map(pt=>pt[0]*dpr),ys=pts.map(pt=>pt[1]*dpr);
+ const left=Math.max(0,Math.floor(Math.min(...xs))),top=Math.max(0,Math.floor(Math.min(...ys)));
+ const width=Math.min(canvas.width,Math.ceil(Math.max(...xs))+1)-left;
+ const height=Math.min(canvas.height,Math.ceil(Math.max(...ys))+1)-top;
+ if(width<=0||height<=0)return;
+ if(!img||width>buffer.width||height>buffer.height){
+   buffer.width=Math.min(canvas.width,Math.max(img?buffer.width:0,Math.ceil(width/128)*128));
+   buffer.height=Math.min(canvas.height,Math.max(img?buffer.height:0,Math.ceil(height/128)*128));
+   img=bc.createImageData(buffer.width,buffer.height);
+   depth=new Float32Array(buffer.width*buffer.height);
+   rgba=new Uint32Array(img.data.buffer)
+ }
+ const w=buffer.width;
+ rgba.fill(0,0,w*height);depth.fill(0,0,w*height);
+ for(let {v,k,j,n} of faces){
+  let [[x,y,z],[a,b,c],[u,l,m]]=v.map(([X,Y,Z])=>[X*dpr,Y*dpr,1/(12-Z)]);
+  let det=(a-x)*(l-y)-(b-y)*(u-x);if(Math.abs(det)<.0001)continue;
+  let rgb=k?[167,137,255]:[62,216,240],f=.43+.42*Math.abs(n[2])+.1*n[1]+.05*j;
+  let lengths=[Math.hypot(a-u,b-l),Math.hypot(x-u,y-l),Math.hypot(x-a,y-b)].map(e=>e*dpr/Math.abs(det));
+  let x0=Math.max(left,Math.floor(Math.min(x,a,u))),x1=Math.min(left+width-1,Math.ceil(Math.max(x,a,u))),y1=Math.min(top+height-1,Math.ceil(Math.max(y,b,l)));
+  const color=packed(rgb[0]*f,rgb[1]*f,rgb[2]*f);
+  const [e0,e1,e2]=lengths;
+  for(let Y=Math.max(top,Math.floor(Math.min(y,b,l)));Y<=y1;Y++){
+   const row=(Y-top)*w-left,dy=Y-y;
+   const jOff=dy*(u-x),kOff=dy*(a-x);
+   for(let X=x0;X<=x1;X++){
+    const dx=X-x,J=(dx*(l-y)-jOff)/det;
+    if(J< -1e-7)continue;
+    const K=(kOff-dx*(b-y))/det,I=1-J-K;
+    if(I< -1e-7||K< -1e-7)continue;
+    const Z=I*z+J*c+K*m,i=row+X;
+    if(Z<=depth[i])continue;
+    depth[i]=Z;
+    rgba[i]=I<e0||J<e1||K<e2?edgeColor:color
+   }
+  }
+ }
+ bc.putImageData(img,0,0,0,0,width,height);
+ ctx.drawImage(buffer,0,0,width,height,left/dpr,top/dpr,width/dpr,height/dpr)
+}
+function draw(){
+ if(!W)return;background();scale=Math.min(W/8.5,H/5.7)*zoom;
+ let {fans,handles,hold}=geometry(p,twist),faces=[],edges=new Map(),verts=new Map();
+ fans.forEach((fan,k)=>{
+ let points=fan.map(rotate),v=points.map(project);
+ if(p>=3){
+  verts.set(k?'D':'U',v[0]);
+  if(!k||p<6)for(let j=0;j<(p>=6?3:4);j++)verts.set((p>=6?'q':k?'b':'a')+j,v[j+1])
+ }
+ for(let j=0;j<3;j++){
+  let ids=k?[0,j+2,j+1]:[0,j+1,j+2],q=ids.map(i=>v[i]),[a,b,c]=ids.map(i=>points[i]),n=cross(sub(b,a),sub(c,a)),len=Math.hypot(...n);
+  if(len>1e-8)faces.push({v:q,k,j,n:n.map(x=>x/len),z:(a[2]+b[2]+c[2])/3});
+  for(let h=0;h<3;h++){
+   let i=ids[h],l=ids[(h+1)%3];if(p<2.7&&i*l===0&&Math.max(i,l)>1&&Math.max(i,l)<5)continue;
+   let A=v[i],B=v[l],key=[A,B].map(a=>a.map(x=>Math.round(x*100)).join()).sort().join('|');
+   edges.set(key,[A,B,k,(!i||!l)&&[2,3].includes(Math.max(i,l))])
+  }
+ }
+ });
+ if(mode===1)solid(faces);
+ if(mode===0){
+  if(!live&&p<=2.7){
+    const [a,b,c]=[fans[0][0],fans[0][1],fans[1][1]].map(rotate).map(project);
+    glassSheet(a,b,c);
+    if(!marks)for(const point of [a,b,c])glassPoint(point)
+  }else glassSolid(fans,faces,edges)
+ }else if(mode!==1||p<=1||p>2.69&&p<3.01){
+  ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+  for(let [a,b,k,inside] of edges.values()){
+    let color=k&&p>2.7?'#9daaff':'#57eaff';
+    line(a,b,mode===2?color:inside?color+'ac':'#9dfaffdf',inside?1:1.5)
+  }
+  ctx.restore()
+ }
+ if(marks&&p<2.7)for(let [idx,pos] of [fans[0][0],fans[0][1],fans[1][1]].entries()){
+    if(!idx||p>1)verts.set(['T','L','R'][idx],project(rotate(pos)))
+ }
+ if(marks)for(let [id,[x,y]] of verts){
+  let sx=x<W/2?-1:1,sy=y<H*.51?-1:1;
+  if(id==='U'||id==='D'){sx=id==='U'?-1:1;sy=sx}
+  let ax=x+sx*19,ay=y+sy*(id.endsWith('3')?38:22);
+  line([x,y],[ax,ay],'#c6eaff88');circle(x,y,3,'#fff',true);ctx.fillStyle='#101e32';ctx.fillRect(ax-12,ay-9,24,18);textAt(id,ax,ay,'#fff',12)
+ }
+ handles.forEach((v,k)=>{
+   if(mode===0&&!marks&&!debug)return;
+   if(!k&&hold>.97)return;
+   let [x,y]=project(rotate(v)),color=k?'#baadff':'#6cecff';ctx.save();ctx.globalAlpha=k?1:1-hold;
+   if(k&&hold>.1){ctx.beginPath();ctx.ellipse(x,y,scale*.56,scale*.072,0,0,2*PI);ctx.strokeStyle='#88dfff8c';ctx.stroke()}
+   circle(x,y,8,color);circle(x,y,3,'#fff',true);
+   let dx=p<2.6?0:(x<W/2?-1:1)*24,dy=p<2.6?(k?20:-20):0;
+   if(p<.1)dx=k?16:-16;
+   if(marks){dx=(k?1:-1)*22;dy=k?29:-29}
+   textAt(k?'B':'A',x+dx,y+dy,color,13);ctx.restore()
+ });
+}
+function resize(){let r=canvas.getBoundingClientRect();W=r.width;H=r.height;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);img=depth=rgba=null;buffer.width=buffer.height=1;ctx.setTransform(dpr,0,0,dpr,0,0);renderGrid();update()}
+new ResizeObserver(resize).observe(canvas);resize()
+</script></html>
