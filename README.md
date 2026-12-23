@@ -8,15 +8,15 @@ Pinch a thread of light between your fingers, stretch it into a triangle, then t
 
 ## Try it
 
-Open the [live demo](https://takisakura.github.io/HardLight/) in a recent desktop version of Chrome or Edge. The first load downloads about 24 MB, including the hand tracking model. The interface is in Chinese.
+Open the [live demo](https://takisakura.github.io/HardLight/) in a recent desktop version of Chrome or Edge. The first load downloads about 24 MB, including the hand tracking model.
 
-- **Preview without a camera** — Select **成品预览**. Drag to rotate the crystal and scroll to zoom. Use the timeline to study the gestures.
-- **Use your hands** — Select **开启摄像头** and allow camera access. Choose a camera in the side panel and keep both hands and wrists in view. Select **关闭摄像头** to release the camera.
+- **Preview without a camera** — Select **Preview**. Drag to rotate the crystal and scroll to zoom. Use the timeline to study the gestures.
+- **Use your hands** — Select **Start camera** and allow camera access. Choose a camera in the side panel and keep both hands and wrists in view. Select **Stop camera** to release the camera.
 - **Run offline** — Choose **Code → Download ZIP**, extract it and open `HardLight.html`. The model and runtime are embedded in that file.
 
 ## Gesture guide
 
-In the mirrored view, the hand on the right starts as **A** and the hand on the left as **B**. Select **交换 A / B** to swap roles. Press **Space** to restart.
+In the mirrored view, the hand on the right starts as **A** and the hand on the left as **B**. Select **Swap A / B** to swap roles. Press **Space** to restart.
 
 | Stage | What to do |
 | --- | --- |
@@ -31,7 +31,7 @@ In the mirrored view, the hand on the right starts as **A** and the hand on the 
 
 MediaPipe processes video locally in your browser. HardLight requests video only and does not record or upload camera frames. It asks for 1080p at 60 fps when available and falls back to supported camera settings. Tracking tries the GPU first and can fall back to the CPU.
 
-If tracking jumps, enable **手部骨架** to inspect the landmarks. Keep your wrists in frame and avoid prolonged finger overlap. The camera panel shows input, detection and rendering rates separately. Live tracking requires Web Workers and WebAssembly SIMD.
+If tracking jumps, enable **Hand skeleton** to inspect the landmarks. Keep your wrists in frame and avoid prolonged finger overlap. The camera panel shows input, detection and rendering rates separately. Live tracking requires Web Workers and WebAssembly SIMD.
 
 If the browser blocks the camera or worker when opening a local file, run the following command from the repository root and open [HardLight on localhost](http://localhost:8000/HardLight.html). On Windows, use `py` in place of `python3`. Use HTTPS when hosting remotely.
 

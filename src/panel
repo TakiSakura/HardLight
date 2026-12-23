@@ -1,20 +1,20 @@
 <section id="livePanel">
-<div class="row"><h3>镜像相机</h3><span id="count" class="mono"></span></div>
-<div class="camButtons"><button id="bones">手部骨架</button><button id="swap">交换 A / B</button></div>
-<select id="device" aria-label="选择摄像头"></select>
+<div class="row"><h3>Mirrored camera</h3><span id="count" class="mono"></span></div>
+<div class="camButtons"><button id="bones">Hand skeleton</button><button id="swap">Swap A / B</button></div>
+<select id="device" aria-label="Select camera"></select>
 <div id="format"></div>
-<div id="rates" aria-label="实测帧率，单位为帧每秒">
- <span title="每秒送入视频预览的帧数">输入 <b id="fps-input">—</b></span>
- <span title="每秒完成手势检测的帧数">识别 <b id="fps-detect">—</b></span>
- <span title="每秒实际绘制的光效画面数">绘制 <b id="fps-draw">—</b></span>
+<div id="rates" aria-label="Measured frames per second">
+ <span title="Video frames received per second">Input <b id="fps-input">—</b></span>
+ <span title="Hand tracking results per second">Track <b id="fps-detect">—</b></span>
+ <span title="Frames rendered per second">Draw <b id="fps-draw">—</b></span>
 </div>
-<div id="engine" title="从开始准备分析帧到收到识别结果的平均耗时"></div>
-<div id="timings" title="识别结果到首次绘制的等待时间，不含相机采集、传输和屏幕显示"></div>
-<label class="maskOpt"><input type="checkbox" id="fingerMask" checked>手指遮挡光面（估算）</label>
-<label class="maskOpt"><input type="checkbox" id="mask">交臂时遮挡光面（B 前臂估算）</label>
-<div class="row"><h3>手势引导</h3><span class="mono" id="progress"></span></div>
+<div id="engine" title="Average time from frame preparation to tracking result"></div>
+<div id="timings" title="Time from tracking result to first draw, excluding capture, transfer and display"></div>
+<label class="maskOpt"><input type="checkbox" id="fingerMask" checked>Finger occlusion (estimated)</label>
+<label class="maskOpt"><input type="checkbox" id="mask">Forearm B occlusion (estimated)</label>
+<div class="row"><h3>Gesture guide</h3><span class="mono" id="progress"></span></div>
 <div id="guide"></div>
 <div id="meter"><i></i></div><div id="metrics"></div>
-<p>面对镜头，起手时把 A 放在画面右侧，B 放在左侧。两手都露出手腕。按空格键重新开始。</p>
-<small>本地识别 · 无录制 · 无上传</small>
+<p>Face the camera with A on the right of the mirrored view and B on the left. Keep both wrists visible. After sealing, hold the crystal on A and withdraw B. Press Space to restart.</p>
+<small>On device · No recording or uploads</small>
 </section>

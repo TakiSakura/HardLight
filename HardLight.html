@@ -1,6 +1,6 @@
-<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>HardLight · 硬光 · 棱光双锥</title>
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>HardLight · Crystal Studio</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#080e18;color:#eaf3ff;font:14px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;--a:#63e7ff;--mut:#8e9eb5;--line:#223044}button,select{font:inherit;color:inherit;cursor:pointer;border:none;background:none;border-radius:7px;padding:8px 12px;white-space:nowrap}button:hover,select:hover{background:#23334b;color:white}button:disabled{opacity:.35}button:focus-visible,input:focus-visible{outline:2px solid #75ddff}header,nav,.row,.modes,.player,.brand,.stage,.pair{display:flex;align-items:center}header,.row{justify-content:space-between}header{height:72px;border-bottom:1px solid var(--line);padding:0 3vw;background:#0c131f}.brand{gap:12px;font-size:19px;font-weight:650;letter-spacing:.4px}.brand small{font-weight:400;border-left:1px solid #334057;padding-left:16px;color:#a9b9cd;font-size:14px}.mono,output,small{font:12px ui-monospace,Menlo,monospace;letter-spacing:.5px;color:var(--mut)}svg{vertical-align:middle;flex-shrink:0}nav{gap:10px}nav button,.modes{border:1px solid #2c3a4f;background:#101b2b}main{display:grid;grid-template-columns:minmax(0,1fr) 345px;height:calc(100dvh - 72px);min-height:660px}article{min-width:0;display:flex;flex-direction:column}#view{position:relative;flex:1;min-height:380px;overflow:hidden;background:radial-gradient(ellipse at 50% 51%,#10243f,#091321 55%,#080f1a)}canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.toolbar{position:absolute;left:24px;right:24px;top:22px;pointer-events:none}.toolbar>*{pointer-events:auto}.modes{padding:3px;border-radius:9px}.modes button{color:#9faec3;font-size:13px}.modes .on,.on{background:#1b364b;color:#85edff}.tools{display:flex;gap:4px}#hint{position:absolute;bottom:20px;width:100%;text-align:center;font-size:12px;color:#8396b1;pointer-events:none}.info{padding:18px 28px 23px;border-top:1px solid var(--line);background:#0c1422}.info h2{font-size:19px;margin:0;letter-spacing:1px}.info p{font-size:14px;color:#a8b9ce;line-height:1.65;margin:8px 0 18px;min-height:23px}.player{gap:12px}.player button{padding:8px}.player #play{background:var(--a);color:#082132;border-radius:50%;width:38px;height:38px;flex:none}.player select{font:13px monospace;background:#172336;padding:8px}.player output{min-width:42px;text-align:right}aside{background:#101826;border-left:1px solid var(--line);padding:24px 21px;overflow:auto}h3{font-size:16px;margin:0}aside>div:first-child{margin:0 4px 16px}#steps{display:grid;gap:4px}.stage{gap:14px;padding:9px 11px;border-radius:10px;border:1px solid transparent;color:#9caec4;cursor:pointer}.stage.sel{border-color:#28546b;background:#112a3e;color:var(--a)}.stage:hover{background:#19283c}.stage button{padding:0;text-align:left;font-weight:550;color:#dce8f7;font-size:14px;background:transparent}.stage.sel button,.sel output,.accent{color:var(--a)}.control{flex:1;min-width:0}.stage small{margin-right:9px}input{display:block;appearance:none;background:transparent;width:100%;height:18px;margin:4px 0 0;cursor:pointer;min-width:0}input::-webkit-slider-runnable-track{height:4px;background:linear-gradient(to right,var(--fill,#52cfe6) var(--v),#2a394e var(--v));border-radius:4px}input::-webkit-slider-thumb{appearance:none;width:12px;height:12px;background:#dbf7ff;border-radius:50%;margin-top:-4px;box-shadow:0 0 0 2px #142b3e}input::-moz-range-track{height:4px;background:#384e69}input::-moz-range-progress{background:var(--a)}input::-moz-range-thumb{border:none;background:white;width:12px;height:12px;border-radius:50%}#track{flex:1;height:24px;margin:0}#track::-webkit-slider-runnable-track{height:6px;background:repeating-linear-gradient(90deg,transparent 0 calc(100% / 7 - 2px),#0c1422 calc(100% / 7 - 2px) calc(100% / 7)),linear-gradient(to right,#62deef var(--v),#2a394e var(--v))}#track::-webkit-slider-thumb{width:14px;height:14px}.wing{border-top:1px solid #263346;margin:16px 3px 0;padding-top:14px}.wing button{color:#92a7c1;font-size:12px;padding:5px}.pair{gap:15px;margin:10px 0}.pair label{flex:1;font-size:13px;color:#b6c7d9}.pair label+label{--fill:#999aff}.wing p{font-size:12px;color:#879ab2;line-height:1.6;margin-bottom:0}#pct{font-size:13px}.collapsed{display:none!important}
+*{box-sizing:border-box}body{margin:0;background:#080e18;color:#eaf3ff;font:14px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;--a:#63e7ff;--mut:#8e9eb5;--line:#223044}button,select{font:inherit;color:inherit;cursor:pointer;border:none;background:none;border-radius:7px;padding:8px 12px;white-space:nowrap}button:hover,select:hover{background:#23334b;color:white}button:disabled{opacity:.35}button:focus-visible,input:focus-visible{outline:2px solid #75ddff}header,nav,.row,.modes,.player,.brand,.stage,.pair{display:flex;align-items:center}header,.row{justify-content:space-between}header{height:72px;border-bottom:1px solid var(--line);padding:0 3vw;background:#0c131f}.brand{gap:12px;font-size:19px;font-weight:650;letter-spacing:.4px}.brand small{font-weight:400;border-left:1px solid #334057;padding-left:16px;color:#a9b9cd;font-size:14px}.mono,output,small{font:12px ui-monospace,Menlo,monospace;letter-spacing:.5px;color:var(--mut)}svg{vertical-align:middle;flex-shrink:0}nav{gap:10px}nav button,.modes{border:1px solid #2c3a4f;background:#101b2b}main{display:grid;grid-template-columns:minmax(0,1fr) 345px;height:calc(100dvh - 72px);min-height:660px}article{min-width:0;display:flex;flex-direction:column}#view{position:relative;flex:1;min-height:380px;overflow:hidden;background:radial-gradient(ellipse at 50% 51%,#10243f,#091321 55%,#080f1a)}canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.toolbar{position:absolute;left:24px;right:24px;top:22px;pointer-events:none}.toolbar>*{pointer-events:auto}.modes{padding:3px;border-radius:9px}.modes button{color:#9faec3;font-size:13px}.modes .on,.on{background:#1b364b;color:#85edff}.tools{display:flex;gap:4px}#hint{position:absolute;bottom:20px;width:100%;text-align:center;font-size:12px;color:#8396b1;pointer-events:none}.info{padding:18px 28px 23px;border-top:1px solid var(--line);background:#0c1422}.info h2{font-size:19px;margin:0;letter-spacing:1px}.info p{font-size:14px;color:#a8b9ce;line-height:1.65;margin:8px 0 18px;min-height:23px}.player{gap:12px}.player button{padding:8px}.player #play{background:var(--a);color:#082132;border-radius:50%;width:38px;height:38px;flex:none}.player select{font:13px monospace;background:#172336;padding:8px}.player output{min-width:42px;text-align:right}aside{background:#101826;border-left:1px solid var(--line);padding:24px 21px;overflow:auto}h3{font-size:16px;margin:0}aside>div:first-child{margin:0 4px 16px}#steps{display:grid;gap:4px}.stage{gap:14px;padding:9px 11px;border-radius:10px;border:1px solid transparent;color:#9caec4;cursor:pointer}.stage.sel{border-color:#28546b;background:#112a3e;color:var(--a)}.stage:hover{background:#19283c}.stage button{padding:0;text-align:left;font-weight:550;color:#dce8f7;font-size:14px;background:transparent}.stage.sel button,.sel output,.accent{color:var(--a)}.control{flex:1;min-width:0}.stage small{margin-right:9px}input{display:block;appearance:none;background:transparent;width:100%;height:18px;margin:4px 0 0;cursor:pointer;min-width:0}input::-webkit-slider-runnable-track{height:4px;background:linear-gradient(to right,var(--fill,#52cfe6) var(--v),#2a394e var(--v));border-radius:4px}input::-webkit-slider-thumb{appearance:none;width:12px;height:12px;background:#dbf7ff;border-radius:50%;margin-top:-4px;box-shadow:0 0 0 2px #142b3e}input::-moz-range-track{height:4px;background:#384e69}input::-moz-range-progress{background:var(--a)}input::-moz-range-thumb{border:none;background:white;width:12px;height:12px;border-radius:50%}#track{flex:1;height:24px;margin:0}#track::-webkit-slider-runnable-track{height:6px;background:repeating-linear-gradient(90deg,transparent 0 calc(100% / 7 - 2px),#0c1422 calc(100% / 7 - 2px) calc(100% / 7)),linear-gradient(to right,#62deef var(--v),#2a394e var(--v))}#track::-webkit-slider-thumb{width:14px;height:14px}.wing{border-top:1px solid #263346;margin:16px 3px 0;padding-top:14px}.wing button{color:#92a7c1;font-size:12px;padding:5px}.pair{gap:15px;margin:10px 0}.pair label{flex:1;font-size:13px;color:#b6c7d9}.pair label+label{--fill:#999aff}.wing p{font-size:12px;color:#879ab2;line-height:1.6;margin-bottom:0}#pct{font-size:13px}.collapsed{display:none!important}
 @media(max-width:850px){main{grid-template-columns:1fr;height:auto}#view{height:51vh;flex:none;min-height:340px}aside{border:0;border-top:1px solid var(--line)}#steps{grid-template-columns:1fr 1fr}.info{padding:16px}.toolbar{left:12px;right:12px;top:12px}.tools button,.modes button{padding:7px;font-size:12px}.brand small{display:none}header{height:60px}.stage{gap:8px;padding:8px}.stage svg{display:none}.stage small{margin-right:4px}.player{gap:5px}.player button{padding:5px}.info p{min-height:45px}.stage button{font-size:13px}nav{gap:3px}nav button{font-size:12px;padding:7px}.brand{font-size:16px;gap:5px}}
 @media(max-width:455px){.toolbar{flex-wrap:wrap;gap:4px}.toolbar button{padding:6px 5px}.tools{gap:0}.toolbar{left:7px;right:7px}.stage{padding:6px 2px}.info{padding:12px}#view{min-height:355px}.player output{display:none}.stage small{display:none}aside{padding:15px}.tools button,.modes button{font-size:11px}}
 #camera{color:#071927;background:#69e8ff;font-weight:600}
@@ -40,46 +40,57 @@ video,#livePanel,.live aside>:not(#livePanel),.live .player,.live #start,.live #
 #engine{font:12px system-ui;color:#a6bdd8;margin-bottom:22px;font-variant-numeric:tabular-nums}
 #grid{pointer-events:none}.live #grid{display:none}
 #engine{margin-bottom:3px}#timings{font:12px system-ui;color:#9fb3cc;margin-bottom:22px}
+
+/* Keep longer labels and instructions visible on narrow screens. */
+.toolbar,.info .row,nav{flex-wrap:wrap;gap:6px}
+.live #hint{white-space:normal;width:max-content;max-width:95%}
+#hint{padding-inline:8px}
+#rates{flex-wrap:wrap}
+.stage button{white-space:normal}
+@media(max-width:985px){header .brand small{display:none}}
+@media(max-width:700px){header .brand{display:none}header nav{width:100%;justify-content:center}}
+@media(max-width:500px){header{height:auto;min-height:60px;padding:6px}header nav{gap:4px}.info h2{font-size:16px}.info .row{align-items:baseline}#readout{font-size:11px}}
+@media(max-width:365px){#steps{grid-template-columns:1fr}}
 #wrists>div{display:flex;align-items:center;gap:10px;font:12px system-ui;margin:7px 0;color:#acbfd7}#wrists b{height:4px;flex:1;overflow:hidden;border-radius:4px;background:#263448}#wrists i{display:block;height:100%;background:#6ee4ff}#wrists #roll1{background:#beacff}#wrists small{text-align:right;width:38px}#wrists:not([hidden])+#meter{display:none}.live #study{display:none}#study{color:#b4f4ff}@media(max-width:585px){header .brand{font-size:0;gap:0}header .brand svg{width:22px}nav button{font-size:11px;padding:7px 5px}}@media(max-width:370px){header .brand{display:none}}</style>
-<header><div class="brand"><svg width="32" height="38" viewBox="0 0 32 38" stroke="#6beaff" fill="#163553" stroke-width="1.4"><path d="M16 2 30 19 16 36 2 19Z"/><path d="M16 2 12 23 16 36M2 19 12 23 30 19" fill="#22739b"/></svg>HardLight <small>硬光 · 棱光双锥</small></div><nav><button id="prism">成品预览</button><button id="study">慢看封合</button><button id="camera">开启摄像头</button><button id="start">从头演示</button><button id="reset">重置</button></nav></header>
-<main><article><div id="view"><video muted playsinline autoplay></video><canvas aria-label="可旋转的三维硬光面"></canvas>
-<div class="toolbar row"><div class="modes"><button class="on">硬光</button><button>双色实体</button><button>线框</button></div><div class="tools"><button id="labels">顶点标记</button><button id="angle" title="按 V 切换正视和斜视">斜视图</button><button id="front">正视图</button></div></div>
-<div id="hint">拖动旋转　·　滚轮缩放　·　双击复位视角</div></div>
+<header><div class="brand"><svg width="32" height="38" viewBox="0 0 32 38" stroke="#6beaff" fill="#163553" stroke-width="1.4"><path d="M16 2 30 19 16 36 2 19Z"/><path d="M16 2 12 23 16 36M2 19 12 23 30 19" fill="#22739b"/></svg>HardLight <small>Crystal Studio</small></div><nav><button id="prism">Preview</button><button id="study">Slow fold</button><button id="camera">Start camera</button><button id="start">Play demo</button><button id="reset">Reset</button></nav></header>
+<main><article><div id="view"><video muted playsinline autoplay></video><canvas aria-label="Interactive 3D crystal. Drag to rotate."></canvas>
+<div class="toolbar row"><div class="modes"><button class="on">Glow</button><button>Two-tone</button><button>Wireframe</button></div><div class="tools"><button id="labels">Labels</button><button id="angle" title="Press V to switch between front and angled views">Angle</button><button id="front">Front</button></div></div>
+<div id="hint">Drag to rotate · Scroll to zoom · Double-click to reset the view</div></div>
 <div class="info"><div class="row"><h2 id="title"></h2><span class="mono accent" id="readout"></span></div><p id="note"></p>
-<div class="player"><button id="prev" title="上一阶段" aria-label="上一阶段">◀│</button><button id="play" aria-label="播放或暂停">▶</button><button id="next" title="下一阶段" aria-label="下一阶段">│▶</button><input id="track" aria-label="总进度" type="range" min="0" max="7000" step="1"><output id="pct"></output><select id="speed" aria-label="演示速度"><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option></select></div></div></article>
+<div class="player"><button id="prev" title="Previous stage" aria-label="Previous stage">◀│</button><button id="play" aria-label="Play or pause">▶</button><button id="next" title="Next stage" aria-label="Next stage">│▶</button><input id="track" aria-label="Playback position" type="range" min="0" max="7000" step="1"><output id="pct"></output><select id="speed" aria-label="Playback speed"><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option></select></div></div></article>
 <aside><section id="livePanel">
-<div class="row"><h3>镜像相机</h3><span id="count" class="mono"></span></div>
-<div class="camButtons"><button id="bones">手部骨架</button><button id="swap">交换 A / B</button></div>
-<select id="device" aria-label="选择摄像头"></select>
+<div class="row"><h3>Mirrored camera</h3><span id="count" class="mono"></span></div>
+<div class="camButtons"><button id="bones">Hand skeleton</button><button id="swap">Swap A / B</button></div>
+<select id="device" aria-label="Select camera"></select>
 <div id="format"></div>
-<div id="rates" aria-label="实测帧率，单位为帧每秒">
- <span title="每秒送入视频预览的帧数">输入 <b id="fps-input">—</b></span>
- <span title="每秒完成手势检测的帧数">识别 <b id="fps-detect">—</b></span>
- <span title="每秒实际绘制的光效画面数">绘制 <b id="fps-draw">—</b></span>
+<div id="rates" aria-label="Measured frames per second">
+ <span title="Video frames received per second">Input <b id="fps-input">—</b></span>
+ <span title="Hand tracking results per second">Track <b id="fps-detect">—</b></span>
+ <span title="Frames rendered per second">Draw <b id="fps-draw">—</b></span>
 </div>
-<div id="engine" title="从开始准备分析帧到收到识别结果的平均耗时"></div>
-<div id="timings" title="识别结果到首次绘制的等待时间，不含相机采集、传输和屏幕显示"></div>
-<label class="maskOpt"><input type="checkbox" id="fingerMask" checked>手指遮挡光面（估算）</label>
-<label class="maskOpt"><input type="checkbox" id="mask">交臂时遮挡光面（B 前臂估算）</label>
-<div class="row"><h3>手势引导</h3><span class="mono" id="progress"></span></div>
+<div id="engine" title="Average time from frame preparation to tracking result"></div>
+<div id="timings" title="Time from tracking result to first draw, excluding capture, transfer and display"></div>
+<label class="maskOpt"><input type="checkbox" id="fingerMask" checked>Finger occlusion (estimated)</label>
+<label class="maskOpt"><input type="checkbox" id="mask">Forearm B occlusion (estimated)</label>
+<div class="row"><h3>Gesture guide</h3><span class="mono" id="progress"></span></div>
 <div id="guide"></div>
-<section id="wrists" hidden><div> A 腕 <b><i id="roll0"></i></b><small id="val0"></small></div><div> B 腕 <b><i id="roll1"></i></b><small id="val1"></small></div></section><div id="meter"><i></i></div><div id="metrics"></div>
-<p>面对镜头，起手时把 A 放在画面右侧，B 放在左侧。两手露出手腕。封合后由右手 A 承托，左手 B 撤开。按空格键重新开始。</p>
-<small>本地识别 · 无录制 · 无上传</small>
+<section id="wrists" hidden><div> A wrist <b><i id="roll0"></i></b><small id="val0"></small></div><div> B wrist <b><i id="roll1"></i></b><small id="val1"></small></div></section><div id="meter"><i></i></div><div id="metrics"></div>
+<p>Face the camera with A on the right of the mirrored view and B on the left. Keep both wrists visible. After sealing, hold the crystal on A and withdraw B. Press Space to restart.</p>
+<small>On device · No recording or uploads</small>
 </section>
-<div class="row"><h3>动作分解</h3><span class="mono">07 STAGES</span></div><div id="steps"></div>
-<div class="wing"><div class="row"><h3>独立翻腕</h3><button id="zero">两翼归零</button></div><div class="pair"></div><p>在编织、回卷和封合时调整。其他阶段调节将跳到横展。A 牵引并在封合后承托，B 撑面后撤开。封合前，手腕对接缝的影响逐渐减弱。</p></div>
+<div class="row"><h3>Gesture sequence</h3><span class="mono">07 STAGES</span></div><div id="steps"></div>
+<div class="wing"><div class="row"><h3>Wrist rotation</h3><button id="zero">Reset both</button></div><div class="pair"></div><p>Adjust each wrist during weaving, folding or sealing. Moving a slider at another stage jumps to weaving. A pulls and holds the crystal. B stretches the face and withdraws. Wrist rotation has less effect as the seam closes.</p></div>
 </aside></main>
 <div id="msg" role="status" hidden></div><script>
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 const stages=[
-['抽线','A 向上提，B 留在下方。两端的距离决定光丝长度。','M16 3V29M12 7L16 3 20 7M10 29H22'],
-['撑面','上端保持不动，底边向两侧撑开。向回拖动可以把光膜收成一根线。','M16 3L3 27H29ZM16 3V27'],
-['收拢换握','顶点下落，底边收窄。A、B 从上下牵引转为分别抓住两翼的外缘。','M4 10L14 16 4 22M28 10L18 16 28 22M12 5L16 10 20 5M12 27L16 22 20 27'],
-['双锥编织','每手的拇指、中指和小指撑住一个三棱锥，两锥共用一个中央顶点。拖动翻腕滑杆查看三个侧面。','M2 6L16 16 2 26 7 16ZM7 16H25M30 6L16 16 30 26 25 16Z'],
-['翻腕回卷','双锥沿弧线向内翻转。分别调节 A 和 B 的翻腕滑杆，试试让其中一侧先转。','M3 12L12 3 16 13 6 22ZM29 20L20 29 16 19 26 10ZM3 12L16 13M29 20L16 19'],
-['对齐封合','两锥翻转后底边相向，六个指尖逐渐松开，两个三角底圈合为同一腰环。','M16 2L3 14 16 17 29 14ZM16 30L3 18 16 21 29 18ZM16 2V17M16 21V30'],
-['掌上交接','B 慢慢撤离，双锥悬浮在 A 掌心上方。相机模式下，移动或转动 A 手即可带动双锥。','M16 2L6 13 16 23 26 13ZM6 13L14 15 26 13M16 2L14 15 16 23M2 24L9 29H23L30 24']
+['Draw a thread','Lift A and keep B low. The distance between your hands sets the length of the thread.','M16 3V29M12 7L16 3 20 7M10 29H22'],
+['Stretch a face','Hold the top point steady and spread the bottom corners. Drag the timeline back to collapse the triangle into a thread.','M16 3L3 27H29ZM16 3V27'],
+['Change grip','The top point drops and the base narrows. A and B move from the ends of the thread to the outer edges.','M4 10L14 16 4 22M28 10L18 16 28 22M12 5L16 10 20 5M12 27L16 22 20 27'],
+['Weave two cones','Use your thumb, middle finger and little finger on each hand to form two cones with a shared tip. Rotate either wrist to inspect the faces.','M2 6L16 16 2 26 7 16ZM7 16H25M30 6L16 16 30 26 25 16Z'],
+['Roll inward','The cones curve inward. Adjust the A and B wrist sliders separately to turn one side first.','M3 12L12 3 16 13 6 22ZM29 20L20 29 16 19 26 10ZM3 12L16 13M29 20L16 19'],
+['Align and seal','The bases turn toward each other. As the six fingertips release, the two triangles merge into one central rim.','M16 2L3 14 16 17 29 14ZM16 30L3 18 16 21 29 18ZM16 2V17M16 21V30'],
+['Balance on A','B moves away and the crystal floats above palm A. In camera mode, move or rotate hand A to guide it.','M16 2L6 13 16 23 26 13ZM6 13L14 15 26 13M16 2L14 15 16 23M2 24L9 29H23L30 24']
 ];
 let p=4,active=3,mode=0,marks=false,playing=false,twist=[0,0],yaw=0,pitch=0,zoom=1,W,H,dpr;
 const clamp=(v,l=0,h=1)=>Math.min(h,Math.max(l,v)),ease=t=>(t=clamp(t),t*t*(3-2*t)),lerp=(a,b,t)=>a+(b-a)*t,mix=(a,b,t)=>a.map((x,i)=>lerp(x,b[i],t)),PI=Math.PI,{sin,cos}=Math;
@@ -90,7 +101,7 @@ stages.forEach(([name,n,d],i)=>{
  box.onclick=e=>{if(e.target.tagName!='INPUT')seek(i+1,i)}
 });
 const boxes=[...document.querySelectorAll('.stage')];
-['A','B'].forEach((a,i)=>{let l=document.createElement('label');l.innerHTML='<span class="row">'+a+' 翼<output>0°</output></span><input type="range" min="-75" max="75" value="0">';document.querySelector('.pair').append(l);
+['A','B'].forEach((a,i)=>{let l=document.createElement('label');l.innerHTML='<span class="row">'+a+' wrist<output>0°</output></span><input type="range" min="-75" max="75" value="0">';document.querySelector('.pair').append(l);
 l.querySelector('input').oninput=e=>{twist[i]=+e.target.value;seek(p<=3||p>=6?4:p,p<=3||p>=6?3:active)}});
 function range(input,val){input.value=val;input.style.setProperty('--v',100*(val-input.min)/(input.max-input.min)+'%')}
 let lastControls=-Infinity,shownStage=-1;
@@ -102,7 +113,7 @@ function update(){requestPaint();if(live){camUI();if(!state.pendingPaint)draw();
  boxes.forEach((b,i)=>{let f=clamp(p-i);b.classList.toggle('sel',i===active);range(b.querySelector('input'),Math.round(f*1000));b.querySelector('output').textContent=Math.round(f*100)+'%'});
  document.querySelectorAll('.pair label').forEach((l,i)=>{range(l.querySelector('input'),twist[i]);l.querySelector('output').textContent=twist[i]+'°'});
  $('title').textContent='0'+(active+1)+'  /  '+stages[active][0];$('note').textContent=stages[active][1];
- $('readout').textContent=p>=6?'5 顶点 · 9 棱 · 6 面':p>=3?'双锥 · 6 个侧面':p>1?'单层光膜':'牵引光丝';
+ $('readout').textContent=p>=6?'5 vertices · 9 edges · 6 faces':p>=3?'2 cones · 6 faces':p>1?'Light membrane':'Light thread';
  range($('track'),Math.round(p*1000));$('pct').textContent=Math.round(p*100/7)+'%';$('play').textContent=playing?'Ⅱ':'▶';draw()
 }
 function seek(x,i){if(live)return;playing=false;p=clamp(x,0,7);active=i??clamp(Math.ceil(p)-1,0,6);update()}
@@ -292,9 +303,9 @@ function resize(){let r=canvas.getBoundingClientRect();W=r.width;H=r.height;dpr=
 const video=document.querySelector('video'),manualReset=$('reset').onclick,manualHint=$('hint').textContent;
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),add=(a,b)=>[a[0]+b[0],a[1]+b[1]],mul=(a,t)=>a.map(x=>x*t);
 let live=false,stream,worker,session=0,urls=[],busy=false,rafCam=0,debug=false,side=1,state,timeoutId;
-const names=['双手捏合','提拉撑面','收拢换握','双锥编织','回卷交叉','B 撤手交接','A 单掌托举','抓灭完成'];
+const names=['Pinch with both hands','Lift and stretch','Change grip','Weave two cones','Roll and cross','Withdraw hand B','Balance on palm A','Crystal dismissed'];
 const rules={pinch:.43,release:.60,lift:1.26,spread:.68,reopen:.59,close:.41,wide:3.05,near:1.32,cross:.12};
-function fresh(){ignition=-1;state={i:0,hands:[],seen:[],pin:[false,false],start:null,pose:null,track:[],fps:0,msg:'正在准备摄像头…',guide:'',timer:{}};p=0;twist=[0,0];active=0}
+function fresh(){ignition=-1;state={i:0,hands:[],seen:[],pin:[false,false],start:null,pose:null,track:[],fps:0,msg:'Starting camera…',guide:'',timer:{}};p=0;twist=[0,0];active=0}
 function stable(key,condition,ms,t){if(!condition){delete state.timer[key];return false}state.timer[key]??=t;return t-state.timer[key]>=ms}
 function feature(raw,ar,old){
  let pts=raw.pts.map(v=>[(1-v.x)*ar,v.y]);
@@ -438,7 +449,7 @@ function followPalm(s,A,B,t){
    advanceSeal(s,t);
    s.hand=ease(s.transfer)*ease((s.seal-.24)/.67);
    s.anchorNow=mix(s.anchorNow,add(s.anchor,mul(sub(A.palm,s.baseA),.39)),.22+.78*follow);
-   s.guide=s.seal<1?'保持交叠，底边正在对齐。A 手摊开，B 手缓慢撤离。':'A 掌摊开承托，B 手慢慢撤开。';
+   s.guide=s.seal<1?'Keep your hands crossed as the bases align. Open palm A and slowly withdraw B.':'Open palm A to hold the crystal. Slowly move B away.';
    if(stable('pass',s.seal===1&&s.transfer>=.98&&A.curl<.4,80,t)){
      s.i=6;s.transfer=1;s.hand=1;s.canGrab=A.curl<.32
    }
@@ -468,10 +479,10 @@ function followPalm(s,A,B,t){
    const closed=[8,12,16,20].filter(i=>dist(A.joints[i],A.palm)<1.02*A.width).length;
    const squeeze=s.canGrab&&closed>=2?ease((A.curl-.40)/.53):0;
    s.shrink=lerp(s.shrink,squeeze,smooth(squeeze>.6?42:70));
-   s.guide='移动或转动 A 手，双锥会跟随掌心。A 手握拳即可抓灭。';
+   s.guide='Move or rotate hand A to guide the crystal. Close A into a fist to dismiss it.';
    if(stable('fist',s.canGrab&&closed>=3&&A.curl>.76,110,t)){
      s.extinction={time:performance.now(),center:A.palm,size:A.width};
-     s.i=7;s.pose=null;s.guide='光体已收起。按空格重新开始。';s.msg=s.guide;return update()
+     s.i=7;s.pose=null;s.guide='Crystal dismissed. Press Space to start again.';s.msg=s.guide;return update()
    }
  }
  p=4+s.fold+s.seal+s.hand;active=clamp(Math.ceil(p)-1,0,6);
@@ -577,7 +588,7 @@ function processHands(raw,ar,t){
    const together=ordered.length===2&&dist(ordered[0].grab,ordered[1].grab)<2.34*s.unit
      &&dist(ordered[0].joints[0],ordered[1].joints[0])>.42*s.unit;
    s.hands=[];s.restartPins=ok;
-   s.msg=ordered.length!==2?'已抓灭 · 双手入镜再捏合':!ok.every(Boolean)?'请捏合 '+(!ok[0]&&!ok[1]?'双手':!ok[0]?'A 手':'B 手'):!together?'两个捏点靠近':'保持捏合 · 准备抽线';
+   s.msg=ordered.length!==2?'Bring both hands back into view and pinch again':!ok.every(Boolean)?'Pinch with '+(!ok[0]&&!ok[1]?'both hands':!ok[0]?'hand A':'hand B'):!together?'Bring the two pinches closer':'Hold both pinches to draw a thread';
    if(!stable('restart',together&&ok.every(Boolean),160,t))return update();
    // Consume the confirmed pinch once. Continue processing the same frame as a pull.
    const seen=s.seen;fresh();s=state;s.pendingPaint=true;s.seen=seen;s.ar=ar;s.prevT=t;
@@ -623,7 +634,7 @@ function processHands(raw,ar,t){
  if((s.i===3||s.i===4)&&raw.length===1&&t-s.edgeAt<70){
    s.hands=[s.pose.A,s.pose.B];s.msg='';return update()
  }
- s.msg=s.i===4?'手指被遮挡 · 双手稍微错开':s.i===0?'请让双手和手腕同时入镜':s.i>=6?(t-s.missing<220?'A 单掌控制':'托举暂停 · 请让 A 手回到原位'):s.i===5?(s.seal<1?'双锥正在封合。':'已封合，请让 A 手入镜，摊开掌心。'):s.i<=2?'双手略微上移，让手腕也进入画面':'请让双手前后错开，露出指尖继续';return update()}
+ s.msg=s.i===4?'Fingers hidden · Stagger your hands slightly':s.i===0?'Keep both hands and wrists in view':s.i>=6?(t-s.missing<220?'Use palm A to steer':'Paused · Bring hand A back into position'):s.i===5?(s.seal<1?'Joining the cones…':'Crystal sealed · Bring open palm A into view'):s.i<=2?'Raise both hands slightly to show your wrists':'Move one hand forward to reveal your fingertips';return update()}
  // Before the first full pull, restore roles only after sustained label and wrist evidence.
  if(s.i>0&&s.i<=3&&!s.wide&&s.labels&&stable('restore',pair[0].label===s.labels[1]&&pair[1].label===s.labels[0]&&pair.every(h=>h.score>.65)&&(pair[1].palm[0]-pair[0].palm[0])*side>s.unit,130,t)){
    pair.reverse();s.contacts=null;
@@ -646,9 +657,9 @@ function processHands(raw,ar,t){
  let [a,b]=pair.map(v=>v.grab),height=(b[1]-a[1])/u,sep=dist(a,b)/u,span=(a[0]-b[0])*side/u;
  const both=s.pin.every(Boolean),center=mix(a,b,.5);
  if(s.i===0){
-  s.guide='双手放在胸前，各用拇指和食指捏合，两个捏点相距约一掌。';
+  s.guide='Hold both hands at chest level. Pinch each thumb and index finger together, about a palm width apart.';
   const tight=both&&pair.every(h=>h.gap<.47)&&sep<2.35&&span>-.25;
-  if(stable('start',tight,100,t)){s.i=1;s.start=height;s.guide='保持双手捏合，向上提 A 手。'}
+  if(stable('start',tight,100,t)){s.i=1;s.start=height;s.guide='Keep both hands pinched and lift A.'}
   else return update()
  }
  // The fingertip span responds immediately. The filtered gap rejects small tracking noise.
@@ -659,15 +670,15 @@ function processHands(raw,ar,t){
  if(s.i===1){
    const lifted=height>=Math.max(rules.lift,s.start+.34);
    const held=s.pin[0]&&A.gap<rules.release;
-   s.guide=!held?'A 手保持捏合。':!lifted?'双手保持捏合，A 往上提，B 留在下方。':
-     '保持 A 捏合，张开 B 的拇指和食指就能撑面。';
+   s.guide=!held?'Keep hand A pinched.':!lifted?'Keep both hands pinched. Raise A and keep B low.':
+     'Keep A pinched. Spread the thumb and index finger of B to open a triangle.';
    s.width=0;s.reach=Math.max(s.reach||0,height);
    if(lifted&&held&&validGrip&&aperture>=rules.spread&&B.gap>rules.close){
      s.i=2;s.touched=[0,0];s.face=true
    }
  }
  if(s.i===2){
-  s.guide=height<.9&&sep>2?'可以横拉、斜拉或单独移动一个底角。双手靠近捏合后再拉出双翼。':'B 的拇指尖和食指尖各带一个底角。两手靠近并重新捏合可换握。';
+  s.guide=height<.9&&sep>2?'Pull sideways or diagonally, or move just one bottom corner. Bring your hands together, pinch, then pull apart.':'The thumb and index finger of B control the bottom corners. Bring both hands together and pinch again to change grip.';
   // Hysteresis is spatial. A deliberate reopening never waits for another timer.
   const drawing=sep>rules.near||height>.45;
   // When both grips meet, overlap can inflate the apparent fingertip gap.
@@ -676,7 +687,7 @@ function processHands(raw,ar,t){
   if(validGrip&&(aperture<=rules.close||meeting))s.face=false;
   else if(validGrip&&!s.face&&drawing&&aperture>=rules.reopen&&A.gap<.69)s.face=true;
   s.width=s.face?clamp((dist(...B.tips)/u-.35)/1.42):0;
-  if(!s.face&&sep>rules.near)s.guide='保持 A 捏合，张开 B 的拇指和食指可再次撑面。双手靠近捏合可换握。';
+  if(!s.face&&sep>rules.near)s.guide='Keep A pinched and spread the thumb and index finger of B to reopen the triangle. Pinch close together to change grip.';
   if(height>.45)s.reach=Math.max(s.reach,height);
   pair.forEach((v,i)=>{if(s.pin[i]&&sep<1.8)s.touched[i]=t});
   // In a close regrip one fingertip can obscure its partner. Accept it only
@@ -706,7 +717,7 @@ function processHands(raw,ar,t){
   s.recover=r;
   if(s.wide)senseTurn(s,pair,t,r);
   else{s.fold=0;s.rollPower=0}
-  s.guide='双手向外拉开，掌心朝镜头。张开拇指、中指和小指，撑出两个三棱锥。';
+  s.guide='Pull apart with palms facing the camera. Spread your thumbs, middle fingers and little fingers to form two cones.';
   // A roll can precede the actual crossing. Retain it for a short, continuous return.
   if(r<.4||!s.wide)s.rolledAt=null;
   else if(s.rollPower>.32)s.rolledAt=t;
@@ -715,7 +726,7 @@ function processHands(raw,ar,t){
   if(s.i===3&&s.wide){s.flips=[0,0];s.fold=0}
   s.open=clamp((pull-s.d0)/Math.max(1,rules.wide-s.d0));
 
-  if(s.wide)s.guide=s.i===3?'拇指、中指和小指各牵一条棱。左右腕可先后内翻，再向胸前回收。':'保持翻腕，双手在胸前交错。交叠前反向拉开可撤回。';
+  if(s.wide)s.guide=s.i===3?'Your thumb, middle finger and little finger each control an edge. Roll your wrists inward one at a time, then draw your hands toward your chest.':'Keep rolling your wrists and cross your hands at chest level. Pull apart before they overlap to undo the fold.';
   if(s.i===4){
    const crossed=palmSpan < -rules.cross&&Math.abs(a[1]-b[1])<1.65*u;
    const overlaps=[8,12,16].map(i=>(B.pts[i][0]-A.pts[i][0])*side/u);
@@ -737,13 +748,13 @@ function processHands(raw,ar,t){
    const aligned=distinct&&palmSpan<2.12*reachScale&&Math.abs(span)<.48&&r>.88&&s.rollPower>.42&&
      Math.abs(a[1]-b[1])<1.05*u&&overlapsNow.filter(x=>x>.10).length>=2;
    const engaged=stable('aligned',aligned,130,t);
-   s.crossHint=!turned?'双腕向内翻':r<.78?'双手向中间收拢':
-     aligned||fingerCross?'保持交错，正在封合':Math.abs(a[1]-b[1])>u?'双手调整到同一高度':'指尖再交错一点';
+   s.crossHint=!turned?'Roll both wrists inward':r<.78?'Bring your hands toward the center':
+     aligned||fingerCross?'Hold the cross as the cones seal':Math.abs(a[1]-b[1])>u?'Level your hands':'Overlap your fingertips a little more';
    s.guide=s.crossHint;
    if(engaged||deep||stable('cross',(fingerCross||crossed&&span<.1)&&r>.78&&turned,95,t)){
     beginPass(s,A,B,center,t);
     return followPalm(s,A,B,t)
-   }else if((crossed||fingerCross)&&!turned)s.guide='保持交叉，转动一侧手腕，确认折合。'
+   }else if((crossed||fingerCross)&&!turned)s.guide='Keep your hands crossed and turn one wrist to finish the fold.'
   }else{delete s.timer.cross;delete s.timer.converged;delete s.timer.aligned}
  }
  let stage=s.i;
@@ -769,7 +780,7 @@ function tracked(){
  return guidedCones(s.i<=4?{...s,pose:{A,B}}:s)
 }
 function drawGrips(fans){
- const labels=['拇指','中指','小指'];
+ const labels=['Thumb','Middle','Pinky'];
  const occupied=[];
  fans.forEach((fan,k)=>{
    const color=k?'#dfdaff':'#afffff';
@@ -783,12 +794,12 @@ function drawGrips(fans){
      const dir=Math.atan2(y-mid[1],x-mid[0]);
      let X,Y;
      for(const off of [0,.85,-.85,1.6,-1.6,2.4,-2.4,3.14]){
-       X=clamp(x+cos(dir+off)*48,30,W-30);
+       X=clamp(x+cos(dir+off)*52,36,W-36);
        Y=clamp(y+sin(dir+off)*32,16,H-16);
-       if(!occupied.some(([u,v])=>Math.abs(X-u)<56&&Math.abs(Y-v)<24)&&!row.some(([u,v])=>Math.abs(X-u)<30&&Math.abs(Y-v)<14))break
+       if(!occupied.some(([u,v])=>Math.abs(X-u)<68&&Math.abs(Y-v)<24)&&!row.some(([u,v])=>Math.abs(X-u)<30&&Math.abs(Y-v)<14))break
      }
      occupied.push([X,Y]);
-     line([x,y],[X,Y],color,.9);ctx.fillStyle='#09192fed';ctx.fillRect(X-26,Y-10,52,20);textAt(name,X,Y,color,12)
+     line([x,y],[X,Y],color,.9);ctx.fillStyle='#09192fed';ctx.fillRect(X-32,Y-10,64,20);textAt(name,X,Y,color,12)
    });
  });
 }
@@ -812,9 +823,9 @@ function camUI(){
  if(s.pendingPaint&&s.uiStage===s.i&&now-s.uiTime<50)return;
  s.uiTime=now;s.uiStage=s.i;
  $('title').textContent=names[s.i];$('note').textContent=s.msg||s.guide;
- $('readout').textContent=s.i===7?'完成':s.hands.filter(Boolean).length?'追踪中':s.i>=5?'等待 A 手':'等待双手';
- $('hint').textContent=s.msg||(s.i===7?'按空格再来一次':s.i===6?'A 单掌控制':s.i===5?(s.seal<1?'底边对齐 · 逐渐撤开 B':'封合完成 · A 掌承托'):s.i===4?s.crossHint:s.i===3?'双锥 · 拇指 ＋ 中指 ＋ 小指':s.i===1||s.i===2&&!s.face?'A 捏点　·　B 捏点':s.i===2?'A 捏点　·　B 拇指尖 ＋ 食指尖':'A 牵引　·　B 撑面');
- $('count').textContent=s.seen.length+' 手';
+ $('readout').textContent=s.i===7?'Done':s.hands.filter(Boolean).length?'Tracking':s.i>=5?'Waiting for A':'Waiting for both hands';
+ $('hint').textContent=s.msg||(s.i===7?'Press Space to try again':s.i===6?'Use palm A to steer':s.i===5?(s.seal<1?'Aligning bases · Slowly withdraw B':'Sealed · Hold on palm A'):s.i===4?s.crossHint:s.i===3?'Two cones · Thumb + middle finger + pinky':s.i===1||s.i===2&&!s.face?'Pinch A · Pinch B':s.i===2?'Pinch A · Thumb + index finger of B':'A pulls · B stretches');
+ $('count').textContent=s.seen.length+(s.seen.length===1?' hand':' hands');
  $('progress').textContent=(s.i+1)+' / 8';
  [...$('guide').children].forEach((node,i)=>node.className=s.i===i?'current':s.i>i?'done':'');
  const f=[s.pin.filter(Boolean).length/2,clamp((s.reach||0)/rules.lift)*.55+.45*(s.width||0),s.i===2&&s.pose?1-clamp(dist(s.pose.a,s.pose.b)/(s.unit*3)):0,s.wide?1:s.open||0,s.fold||0,s.transfer||0,1-(s.shrink||0),1][s.i];
@@ -824,12 +835,12 @@ function camUI(){
    $('roll'+k).style.width=value+'%';$('val'+k).textContent=value+'%';
  }
  $('meter').firstChild.style.width=(f*100)+'%';
- $('metrics').textContent=s.i===7?'双手在胸前捏合，开始下一次。':s.hands.length?s.hands.map((v,i)=>v?(i?'B':'A')+' · '+(s.i<=1?(s.pin[i]?'捏合':'张开'):v.curl>.82?'握拳':v.gap<.48?'捏合':'展开'):'').filter(Boolean).join('　')+(s.i===3&&s.wide?'　已充分横展':s.i===4?'　回卷 '+Math.round(s.fold*100)+'%':s.i===5?(s.seal<1?'　封合 '+Math.round(s.seal*100):'　交接 '+Math.round(s.hand*100))+'%':''):'请让手指与背景保持清晰对比';
+ $('metrics').textContent=s.i===7?'Pinch both hands at chest level to start again.':s.hands.length?s.hands.map((v,i)=>v?(i?'B':'A')+' · '+(s.i<=1?(s.pin[i]?'pinched':'open'):v.curl>.82?'fist':v.gap<.48?'pinched':'spread'):'').filter(Boolean).join(' · ')+(s.i===3&&s.wide?' · Fully extended':s.i===4?' · Fold '+Math.round(s.fold*100)+'%':s.i===5?(s.seal<1?' · Seal '+Math.round(s.seal*100):' · Transfer '+Math.round(s.hand*100))+'%':''):'Keep your fingers clearly visible against the background.';
 }
 $('guide').innerHTML=names.map((n,i)=>'<div><small>0'+(i+1)+'</small>'+n+'</div>').join('');
-$('reset').onclick=()=>{if(live){fresh();state.msg='请双手入镜，重新捏合';update()}else manualReset()};
+$('reset').onclick=()=>{if(live){fresh();state.msg='Bring both hands into view and pinch again.';update()}else manualReset()};
 $('bones').onclick=()=>{debug=!debug;$('bones').classList.toggle('on',debug);draw()};
-$('swap').onclick=()=>{side*=-1;$('livePanel').querySelector('p').textContent='起手时 A 在画面'+(side===1?'右':'左')+'侧，B 在另一侧。封合后由 A 承托。交换后需重新捏合。';$('reset').click()};
+$('swap').onclick=()=>{side*=-1;$('livePanel').querySelector('p').textContent='Start with A on the '+(side===1?'right':'left')+' and B on the opposite side. Pinch again after swapping. A holds the finished crystal.';$('reset').click()};
 function clean(){
  stopEdgeTracker();session++;clearTimeout(timeoutId);
  if(videoCallback!=null)video.cancelVideoFrameCallback?.(videoCallback);
@@ -839,7 +850,7 @@ function clean(){
 }
 let saved;
 function stopCam(error=''){
- clean();live=false;document.body.classList.remove('live');$('camera').textContent='开启摄像头';$('hint').textContent=manualHint;
+ clean();live=false;document.body.classList.remove('live');$('camera').textContent='Start camera';$('hint').textContent=manualHint;
  if(saved){({p,active,twist,marks,yaw,pitch,zoom}=saved);$('labels').classList.toggle('on',marks);setMode(saved.mode)}
  $('msg').hidden=!error;$('msg').textContent=error;update()
 }
@@ -849,13 +860,13 @@ let backend;
 function watchWorker(id,target,ms){
  clearTimeout(timeoutId);
  timeoutId=setTimeout(()=>{
-   if(id===session&&worker===target)target.onerror({message:'识别超时'})
+   if(id===session&&worker===target)target.onerror({message:'Tracking timed out'})
  },ms)
 }
 function launchModel(id,pump,delegate){
  backend=delegate;
  busy=true;
- $('engine').textContent=delegate==='GPU'?'正在加载 GPU…':'GPU 不可用，切换至 CPU…';
+ $('engine').textContent=delegate==='GPU'?'Loading GPU…':'GPU unavailable. Switching to CPU…';
  const workerUrl=asset('worker'),target=worker=new Worker(workerUrl);
  const current=()=>id===session&&worker===target;
  function fail(message){
@@ -864,22 +875,22 @@ function launchModel(id,pump,delegate){
    target.terminate();worker=null;
    if(delegate==='GPU'){
      clearRatesForRetry();
-     try{launchModel(id,pump,'CPU')}catch(e){stopCam('CPU 加载失败：'+e.message)}
-   }else stopCam('本地识别失败：'+message)
+     try{launchModel(id,pump,'CPU')}catch(e){stopCam('Could not start CPU tracking: '+e.message)}
+   }else stopCam('Local tracking failed: '+message)
  }
  function clearRatesForRetry(){
    perfCounts.detect=perfCounts.latency=perfCounts.lag=0;
    $('fps-detect').textContent='—'
  }
  target.onerror=e=>fail(e.message);
- target.onmessageerror=()=>fail('无法读取识别结果');
+ target.onmessageerror=()=>fail('Could not read tracking results');
  target.onmessage=({data:d})=>{
    if(!current())return;
    clearTimeout(timeoutId);
    if(d.error){fail(d.error);return}
    busy=false;
    if(d.ready){
-     $('engine').textContent=delegate+' · 等待视频帧';
+     $('engine').textContent=delegate+' · Waiting for video';
      pump();return
    }
    const elapsed=performance.now()-d.t;
@@ -902,24 +913,24 @@ function launchModel(id,pump,delegate){
 async function startCam(device){
  if(!live)saved={p,active,twist,marks,yaw,pitch,zoom,mode};
  clean();clearRates();let id=session;live=true;playing=false;drag=null;fresh();$('msg').hidden=true;
- document.body.classList.add('live');$('camera').textContent='关闭摄像头';marks=false;$('labels').classList.remove('on');yaw=pitch=0;zoom=1;mode=0;setMode(0);update();
+ document.body.classList.add('live');$('camera').textContent='Stop camera';marks=false;$('labels').classList.remove('on');yaw=pitch=0;zoom=1;mode=0;setMode(0);update();
  try{
- if(!navigator.mediaDevices?.getUserMedia)throw Error('当前环境不支持相机访问，请使用新版浏览器通过 localhost 或 HTTPS 打开');
+ if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera access is unavailable. Open this page in a recent browser using HTTPS or localhost.');
  let input=await openVideo(device,id);
  if(id!==session){input.getTracks().forEach(t=>t.stop());return}
- stream=input;video.srcObject=stream;let track=stream.getVideoTracks()[0];track.onended=()=>{if(id===session)stopCam('摄像头已断开，请检查设备后重新连接。')};
+ stream=input;video.srcObject=stream;let track=stream.getVideoTracks()[0];track.onended=()=>{if(id===session)stopCam('Camera disconnected. Check the connection and try again.')};
  await video.play();if(id!==session)return;
  const settings=track.getSettings?.()||{};
  const hz=settings.frameRate;
- $('format').textContent=video.videoWidth+' × '+video.videoHeight+(hz?'  ·  '+(+hz.toFixed(1))+' fps':'  ·  自动帧率');
+ $('format').textContent=video.videoWidth+' × '+video.videoHeight+(hz?'  ·  '+(+hz.toFixed(1))+' fps':'  ·  Auto frame rate');
  const devices=await videoInputs();if(id!==session)return;
- $('device').replaceChildren(...devices.map((v,i)=>new Option(v.label||'摄像头 '+(i+1),v.deviceId)));
+ $('device').replaceChildren(...devices.map((v,i)=>new Option(v.label||'Camera '+(i+1),v.deviceId)));
  $('device').hidden=devices.length<2;
  $('device').value=settings.deviceId||device||devices[0]?.deviceId||'';
- state.msg='正在本地加载双手模型…';update();
+ state.msg='Loading the hand tracking model locally…';update();
  const pump=sampleCamera(id);
  launchModel(id,pump,'GPU');
- }catch(e){if(id===session)stopCam(({NotAllowedError:'未获得摄像头权限。请在浏览器及系统隐私设置允许相机后重试。',NotFoundError:'未发现可用摄像头，请连接设备后重试。',NotReadableError:'相机正在被占用或无法读取，请稍后重试。'})[e.name]||e.message)}
+ }catch(e){if(id===session)stopCam(({NotAllowedError:'Camera access denied. Allow access in your browser and system settings, then try again.',NotFoundError:'No camera found. Connect a camera and try again.',NotReadableError:'Camera busy or unavailable. Close other camera apps and try again.'})[e.name]||e.message)}
 }
 $('camera').onclick=()=>live?stopCam():startCam();$('device').onchange=e=>startCam(e.target.value);
 $('msg').onclick=()=>$('msg').hidden=true;
@@ -959,10 +970,10 @@ function drawMembrane(){
    if(mode===0)glassPoint([x,y],2.2);
    else{circle(x,y,3.4,'#15355a',true);circle(x,y,2.3,tint,true)}
    if(!marks)return;
-   const label=i===0?'A 捏点':span<=1?'B 捏点':i===1?'拇指':'食指';
+   const label=i===0?'A pinch':span<=1?'B pinch':i===1?'Thumb':'Index';
    const dir=i===0?0:Math.sign(x-mid[0])||(i===1?-1:1);
-   const X=clamp(x+dir*34,28,W-28),Y=clamp(y+(i===0?-26:16),12,H-12);
-   line([x,y],[X,Y],tint,1);ctx.fillStyle='#0c1c32ed';ctx.fillRect(X-24,Y-11,48,22);textAt(label,X,Y,tint,12)
+   const X=clamp(x+dir*38,32,W-32),Y=clamp(y+(i===0?-26:16),12,H-12);
+   line([x,y],[X,Y],tint,1);ctx.fillStyle='#0c1c32ed';ctx.fillRect(X-28,Y-11,56,22);textAt(label,X,Y,tint,12)
  })
 }
 
@@ -1393,17 +1404,17 @@ function clearRates(){
  level=1;slow=fast=0;
  perfCounts={t:performance.now(),input:0,detect:0,draw:0,latency:0,width:0,lag:0,paint:0,painted:0};
  for(const key of ['input','detect','draw'])$('fps-'+key).textContent='—';
- $('format').textContent='优先尝试 1080p · 60 fps';
- $('timings').textContent='';$('engine').textContent='等待相机…'
+ $('format').textContent='Requesting 1080p · 60 fps';
+ $('timings').textContent='';$('engine').textContent='Waiting for camera…'
 }
 function reportRates(now){
  const c=perfCounts,dt=now-c.t;
  if(dt<1000)return;
  if(c.detect){
    const ms=c.latency/c.detect;
-   $('engine').textContent=backend+' · 分析宽度 '+c.width+' px · '+ms.toFixed(1)+' ms/帧';
-   $('timings').textContent='视频回调 → 识别 '+(c.lag/c.detect).toFixed(1)+' ms'+
-     (c.painted?' · 待绘 '+(c.paint/c.painted).toFixed(1)+' ms':'');
+   $('engine').textContent=backend+' · Input width '+c.width+' px · '+ms.toFixed(1)+' ms/frame';
+   $('timings').textContent='Video to detection '+(c.lag/c.detect).toFixed(1)+' ms'+
+     (c.painted?' · Render wait '+(c.paint/c.painted).toFixed(1)+' ms':'');
    c.latency=c.lag=c.paint=c.painted=0
  }
  for(const k of ['input','detect','draw']){
@@ -1469,7 +1480,7 @@ function sampleCamera(id){
      perfCounts.width=frame.width;
      worker.postMessage({frame,t},[frame]);
      watchWorker(id,worker,5000)
-   }catch(e){frame?.close();if(id===session)stopCam('视频帧读取失败：'+e.message)}
+   }catch(e){frame?.close();if(id===session)stopCam('Could not read video frame: '+e.message)}
  }
  function tick(now,meta){
    if(id!==session)return;

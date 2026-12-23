@@ -1,9 +1,9 @@
 const video=document.querySelector('video'),manualReset=$('reset').onclick,manualHint=$('hint').textContent;
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),add=(a,b)=>[a[0]+b[0],a[1]+b[1]],mul=(a,t)=>a.map(x=>x*t);
 let live=false,stream,worker,session=0,urls=[],busy=false,rafCam=0,debug=false,side=1,state,timeoutId;
-const names=['双手捏合','提拉撑面','收拢换握','双锥编织','回卷交叉','B 撤手交接','A 单掌托举','抓灭完成'];
+const names=['Pinch with both hands','Lift and stretch','Change grip','Weave two cones','Roll and cross','Withdraw hand B','Balance on palm A','Crystal dismissed'];
 const rules={pinch:.43,release:.60,lift:1.26,spread:.68,reopen:.59,close:.41,wide:3.05,near:1.32,cross:.12};
-function fresh(){ignition=-1;state={i:0,hands:[],seen:[],pin:[false,false],start:null,pose:null,track:[],fps:0,msg:'正在准备摄像头…',guide:'',timer:{}};p=0;twist=[0,0];active=0}
+function fresh(){ignition=-1;state={i:0,hands:[],seen:[],pin:[false,false],start:null,pose:null,track:[],fps:0,msg:'Starting camera…',guide:'',timer:{}};p=0;twist=[0,0];active=0}
 function stable(key,condition,ms,t){if(!condition){delete state.timer[key];return false}state.timer[key]??=t;return t-state.timer[key]>=ms}
 function feature(raw,ar,old){
  let pts=raw.pts.map(v=>[(1-v.x)*ar,v.y]);
@@ -147,7 +147,7 @@ function followPalm(s,A,B,t){
    advanceSeal(s,t);
    s.hand=ease(s.transfer)*ease((s.seal-.24)/.67);
    s.anchorNow=mix(s.anchorNow,add(s.anchor,mul(sub(A.palm,s.baseA),.39)),.22+.78*follow);
-   s.guide=s.seal<1?'保持交叠，底边正在对齐。A 手摊开，B 手缓慢撤离。':'A 掌摊开承托，B 手慢慢撤开。';
+   s.guide=s.seal<1?'Keep your hands crossed as the bases align. Open palm A and slowly withdraw B.':'Open palm A to hold the crystal. Slowly move B away.';
    if(stable('pass',s.seal===1&&s.transfer>=.98&&A.curl<.4,80,t)){
      s.i=6;s.transfer=1;s.hand=1;s.canGrab=A.curl<.32
    }
@@ -177,10 +177,10 @@ function followPalm(s,A,B,t){
    const closed=[8,12,16,20].filter(i=>dist(A.joints[i],A.palm)<1.02*A.width).length;
    const squeeze=s.canGrab&&closed>=2?ease((A.curl-.40)/.53):0;
    s.shrink=lerp(s.shrink,squeeze,smooth(squeeze>.6?42:70));
-   s.guide='移动或转动 A 手，双锥会跟随掌心。A 手握拳即可抓灭。';
+   s.guide='Move or rotate hand A to guide the crystal. Close A into a fist to dismiss it.';
    if(stable('fist',s.canGrab&&closed>=3&&A.curl>.76,110,t)){
      s.extinction={time:performance.now(),center:A.palm,size:A.width};
-     s.i=7;s.pose=null;s.guide='光体已收起。按空格重新开始。';s.msg=s.guide;return update()
+     s.i=7;s.pose=null;s.guide='Crystal dismissed. Press Space to start again.';s.msg=s.guide;return update()
    }
  }
  p=4+s.fold+s.seal+s.hand;active=clamp(Math.ceil(p)-1,0,6);
@@ -286,7 +286,7 @@ function processHands(raw,ar,t){
    const together=ordered.length===2&&dist(ordered[0].grab,ordered[1].grab)<2.34*s.unit
      &&dist(ordered[0].joints[0],ordered[1].joints[0])>.42*s.unit;
    s.hands=[];s.restartPins=ok;
-   s.msg=ordered.length!==2?'已抓灭 · 双手入镜再捏合':!ok.every(Boolean)?'请捏合 '+(!ok[0]&&!ok[1]?'双手':!ok[0]?'A 手':'B 手'):!together?'两个捏点靠近':'保持捏合 · 准备抽线';
+   s.msg=ordered.length!==2?'Bring both hands back into view and pinch again':!ok.every(Boolean)?'Pinch with '+(!ok[0]&&!ok[1]?'both hands':!ok[0]?'hand A':'hand B'):!together?'Bring the two pinches closer':'Hold both pinches to draw a thread';
    if(!stable('restart',together&&ok.every(Boolean),160,t))return update();
    // Consume the confirmed pinch once. Continue processing the same frame as a pull.
    const seen=s.seen;fresh();s=state;s.pendingPaint=true;s.seen=seen;s.ar=ar;s.prevT=t;
@@ -332,7 +332,7 @@ function processHands(raw,ar,t){
  if((s.i===3||s.i===4)&&raw.length===1&&t-s.edgeAt<70){
    s.hands=[s.pose.A,s.pose.B];s.msg='';return update()
  }
- s.msg=s.i===4?'手指被遮挡 · 双手稍微错开':s.i===0?'请让双手和手腕同时入镜':s.i>=6?(t-s.missing<220?'A 单掌控制':'托举暂停 · 请让 A 手回到原位'):s.i===5?(s.seal<1?'双锥正在封合。':'已封合，请让 A 手入镜，摊开掌心。'):s.i<=2?'双手略微上移，让手腕也进入画面':'请让双手前后错开，露出指尖继续';return update()}
+ s.msg=s.i===4?'Fingers hidden · Stagger your hands slightly':s.i===0?'Keep both hands and wrists in view':s.i>=6?(t-s.missing<220?'Use palm A to steer':'Paused · Bring hand A back into position'):s.i===5?(s.seal<1?'Joining the cones…':'Crystal sealed · Bring open palm A into view'):s.i<=2?'Raise both hands slightly to show your wrists':'Move one hand forward to reveal your fingertips';return update()}
  // Before the first full pull, restore roles only after sustained label and wrist evidence.
  if(s.i>0&&s.i<=3&&!s.wide&&s.labels&&stable('restore',pair[0].label===s.labels[1]&&pair[1].label===s.labels[0]&&pair.every(h=>h.score>.65)&&(pair[1].palm[0]-pair[0].palm[0])*side>s.unit,130,t)){
    pair.reverse();s.contacts=null;
@@ -355,9 +355,9 @@ function processHands(raw,ar,t){
  let [a,b]=pair.map(v=>v.grab),height=(b[1]-a[1])/u,sep=dist(a,b)/u,span=(a[0]-b[0])*side/u;
  const both=s.pin.every(Boolean),center=mix(a,b,.5);
  if(s.i===0){
-  s.guide='双手放在胸前，各用拇指和食指捏合，两个捏点相距约一掌。';
+  s.guide='Hold both hands at chest level. Pinch each thumb and index finger together, about a palm width apart.';
   const tight=both&&pair.every(h=>h.gap<.47)&&sep<2.35&&span>-.25;
-  if(stable('start',tight,100,t)){s.i=1;s.start=height;s.guide='保持双手捏合，向上提 A 手。'}
+  if(stable('start',tight,100,t)){s.i=1;s.start=height;s.guide='Keep both hands pinched and lift A.'}
   else return update()
  }
  // The fingertip span responds immediately. The filtered gap rejects small tracking noise.
@@ -368,15 +368,15 @@ function processHands(raw,ar,t){
  if(s.i===1){
    const lifted=height>=Math.max(rules.lift,s.start+.34);
    const held=s.pin[0]&&A.gap<rules.release;
-   s.guide=!held?'A 手保持捏合。':!lifted?'双手保持捏合，A 往上提，B 留在下方。':
-     '保持 A 捏合，张开 B 的拇指和食指就能撑面。';
+   s.guide=!held?'Keep hand A pinched.':!lifted?'Keep both hands pinched. Raise A and keep B low.':
+     'Keep A pinched. Spread the thumb and index finger of B to open a triangle.';
    s.width=0;s.reach=Math.max(s.reach||0,height);
    if(lifted&&held&&validGrip&&aperture>=rules.spread&&B.gap>rules.close){
      s.i=2;s.touched=[0,0];s.face=true
    }
  }
  if(s.i===2){
-  s.guide=height<.9&&sep>2?'可以横拉、斜拉或单独移动一个底角。双手靠近捏合后再拉出双翼。':'B 的拇指尖和食指尖各带一个底角。两手靠近并重新捏合可换握。';
+  s.guide=height<.9&&sep>2?'Pull sideways or diagonally, or move just one bottom corner. Bring your hands together, pinch, then pull apart.':'The thumb and index finger of B control the bottom corners. Bring both hands together and pinch again to change grip.';
   // Hysteresis is spatial. A deliberate reopening never waits for another timer.
   const drawing=sep>rules.near||height>.45;
   // When both grips meet, overlap can inflate the apparent fingertip gap.
@@ -385,7 +385,7 @@ function processHands(raw,ar,t){
   if(validGrip&&(aperture<=rules.close||meeting))s.face=false;
   else if(validGrip&&!s.face&&drawing&&aperture>=rules.reopen&&A.gap<.69)s.face=true;
   s.width=s.face?clamp((dist(...B.tips)/u-.35)/1.42):0;
-  if(!s.face&&sep>rules.near)s.guide='保持 A 捏合，张开 B 的拇指和食指可再次撑面。双手靠近捏合可换握。';
+  if(!s.face&&sep>rules.near)s.guide='Keep A pinched and spread the thumb and index finger of B to reopen the triangle. Pinch close together to change grip.';
   if(height>.45)s.reach=Math.max(s.reach,height);
   pair.forEach((v,i)=>{if(s.pin[i]&&sep<1.8)s.touched[i]=t});
   // In a close regrip one fingertip can obscure its partner. Accept it only
@@ -415,7 +415,7 @@ function processHands(raw,ar,t){
   s.recover=r;
   if(s.wide)senseTurn(s,pair,t,r);
   else{s.fold=0;s.rollPower=0}
-  s.guide='双手向外拉开，掌心朝镜头。张开拇指、中指和小指，撑出两个三棱锥。';
+  s.guide='Pull apart with palms facing the camera. Spread your thumbs, middle fingers and little fingers to form two cones.';
   // A roll can precede the actual crossing. Retain it for a short, continuous return.
   if(r<.4||!s.wide)s.rolledAt=null;
   else if(s.rollPower>.32)s.rolledAt=t;
@@ -424,7 +424,7 @@ function processHands(raw,ar,t){
   if(s.i===3&&s.wide){s.flips=[0,0];s.fold=0}
   s.open=clamp((pull-s.d0)/Math.max(1,rules.wide-s.d0));
 
-  if(s.wide)s.guide=s.i===3?'拇指、中指和小指各牵一条棱。左右腕可先后内翻，再向胸前回收。':'保持翻腕，双手在胸前交错。交叠前反向拉开可撤回。';
+  if(s.wide)s.guide=s.i===3?'Your thumb, middle finger and little finger each control an edge. Roll your wrists inward one at a time, then draw your hands toward your chest.':'Keep rolling your wrists and cross your hands at chest level. Pull apart before they overlap to undo the fold.';
   if(s.i===4){
    const crossed=palmSpan < -rules.cross&&Math.abs(a[1]-b[1])<1.65*u;
    const overlaps=[8,12,16].map(i=>(B.pts[i][0]-A.pts[i][0])*side/u);
@@ -446,13 +446,13 @@ function processHands(raw,ar,t){
    const aligned=distinct&&palmSpan<2.12*reachScale&&Math.abs(span)<.48&&r>.88&&s.rollPower>.42&&
      Math.abs(a[1]-b[1])<1.05*u&&overlapsNow.filter(x=>x>.10).length>=2;
    const engaged=stable('aligned',aligned,130,t);
-   s.crossHint=!turned?'双腕向内翻':r<.78?'双手向中间收拢':
-     aligned||fingerCross?'保持交错，正在封合':Math.abs(a[1]-b[1])>u?'双手调整到同一高度':'指尖再交错一点';
+   s.crossHint=!turned?'Roll both wrists inward':r<.78?'Bring your hands toward the center':
+     aligned||fingerCross?'Hold the cross as the cones seal':Math.abs(a[1]-b[1])>u?'Level your hands':'Overlap your fingertips a little more';
    s.guide=s.crossHint;
    if(engaged||deep||stable('cross',(fingerCross||crossed&&span<.1)&&r>.78&&turned,95,t)){
     beginPass(s,A,B,center,t);
     return followPalm(s,A,B,t)
-   }else if((crossed||fingerCross)&&!turned)s.guide='保持交叉，转动一侧手腕，确认折合。'
+   }else if((crossed||fingerCross)&&!turned)s.guide='Keep your hands crossed and turn one wrist to finish the fold.'
   }else{delete s.timer.cross;delete s.timer.converged;delete s.timer.aligned}
  }
  let stage=s.i;
@@ -478,7 +478,7 @@ function tracked(){
  return guidedCones(s.i<=4?{...s,pose:{A,B}}:s)
 }
 function drawGrips(fans){
- const labels=['拇指','中指','小指'];
+ const labels=['Thumb','Middle','Pinky'];
  const occupied=[];
  fans.forEach((fan,k)=>{
    const color=k?'#dfdaff':'#afffff';
@@ -492,12 +492,12 @@ function drawGrips(fans){
      const dir=Math.atan2(y-mid[1],x-mid[0]);
      let X,Y;
      for(const off of [0,.85,-.85,1.6,-1.6,2.4,-2.4,3.14]){
-       X=clamp(x+cos(dir+off)*48,30,W-30);
+       X=clamp(x+cos(dir+off)*52,36,W-36);
        Y=clamp(y+sin(dir+off)*32,16,H-16);
-       if(!occupied.some(([u,v])=>Math.abs(X-u)<56&&Math.abs(Y-v)<24)&&!row.some(([u,v])=>Math.abs(X-u)<30&&Math.abs(Y-v)<14))break
+       if(!occupied.some(([u,v])=>Math.abs(X-u)<68&&Math.abs(Y-v)<24)&&!row.some(([u,v])=>Math.abs(X-u)<30&&Math.abs(Y-v)<14))break
      }
      occupied.push([X,Y]);
-     line([x,y],[X,Y],color,.9);ctx.fillStyle='#09192fed';ctx.fillRect(X-26,Y-10,52,20);textAt(name,X,Y,color,12)
+     line([x,y],[X,Y],color,.9);ctx.fillStyle='#09192fed';ctx.fillRect(X-32,Y-10,64,20);textAt(name,X,Y,color,12)
    });
  });
 }
@@ -521,9 +521,9 @@ function camUI(){
  if(s.pendingPaint&&s.uiStage===s.i&&now-s.uiTime<50)return;
  s.uiTime=now;s.uiStage=s.i;
  $('title').textContent=names[s.i];$('note').textContent=s.msg||s.guide;
- $('readout').textContent=s.i===7?'完成':s.hands.filter(Boolean).length?'追踪中':s.i>=5?'等待 A 手':'等待双手';
- $('hint').textContent=s.msg||(s.i===7?'按空格再来一次':s.i===6?'A 单掌控制':s.i===5?(s.seal<1?'底边对齐 · 逐渐撤开 B':'封合完成 · A 掌承托'):s.i===4?s.crossHint:s.i===3?'双锥 · 拇指 ＋ 中指 ＋ 小指':s.i===1||s.i===2&&!s.face?'A 捏点　·　B 捏点':s.i===2?'A 捏点　·　B 拇指尖 ＋ 食指尖':'A 牵引　·　B 撑面');
- $('count').textContent=s.seen.length+' 手';
+ $('readout').textContent=s.i===7?'Done':s.hands.filter(Boolean).length?'Tracking':s.i>=5?'Waiting for A':'Waiting for both hands';
+ $('hint').textContent=s.msg||(s.i===7?'Press Space to try again':s.i===6?'Use palm A to steer':s.i===5?(s.seal<1?'Aligning bases · Slowly withdraw B':'Sealed · Hold on palm A'):s.i===4?s.crossHint:s.i===3?'Two cones · Thumb + middle finger + pinky':s.i===1||s.i===2&&!s.face?'Pinch A · Pinch B':s.i===2?'Pinch A · Thumb + index finger of B':'A pulls · B stretches');
+ $('count').textContent=s.seen.length+(s.seen.length===1?' hand':' hands');
  $('progress').textContent=(s.i+1)+' / 8';
  [...$('guide').children].forEach((node,i)=>node.className=s.i===i?'current':s.i>i?'done':'');
  const f=[s.pin.filter(Boolean).length/2,clamp((s.reach||0)/rules.lift)*.55+.45*(s.width||0),s.i===2&&s.pose?1-clamp(dist(s.pose.a,s.pose.b)/(s.unit*3)):0,s.wide?1:s.open||0,s.fold||0,s.transfer||0,1-(s.shrink||0),1][s.i];
@@ -533,12 +533,12 @@ function camUI(){
    $('roll'+k).style.width=value+'%';$('val'+k).textContent=value+'%';
  }
  $('meter').firstChild.style.width=(f*100)+'%';
- $('metrics').textContent=s.i===7?'双手在胸前捏合，开始下一次。':s.hands.length?s.hands.map((v,i)=>v?(i?'B':'A')+' · '+(s.i<=1?(s.pin[i]?'捏合':'张开'):v.curl>.82?'握拳':v.gap<.48?'捏合':'展开'):'').filter(Boolean).join('　')+(s.i===3&&s.wide?'　已充分横展':s.i===4?'　回卷 '+Math.round(s.fold*100)+'%':s.i===5?(s.seal<1?'　封合 '+Math.round(s.seal*100):'　交接 '+Math.round(s.hand*100))+'%':''):'请让手指与背景保持清晰对比';
+ $('metrics').textContent=s.i===7?'Pinch both hands at chest level to start again.':s.hands.length?s.hands.map((v,i)=>v?(i?'B':'A')+' · '+(s.i<=1?(s.pin[i]?'pinched':'open'):v.curl>.82?'fist':v.gap<.48?'pinched':'spread'):'').filter(Boolean).join(' · ')+(s.i===3&&s.wide?' · Fully extended':s.i===4?' · Fold '+Math.round(s.fold*100)+'%':s.i===5?(s.seal<1?' · Seal '+Math.round(s.seal*100):' · Transfer '+Math.round(s.hand*100))+'%':''):'Keep your fingers clearly visible against the background.';
 }
 $('guide').innerHTML=names.map((n,i)=>'<div><small>0'+(i+1)+'</small>'+n+'</div>').join('');
-$('reset').onclick=()=>{if(live){fresh();state.msg='请双手入镜，重新捏合';update()}else manualReset()};
+$('reset').onclick=()=>{if(live){fresh();state.msg='Bring both hands into view and pinch again.';update()}else manualReset()};
 $('bones').onclick=()=>{debug=!debug;$('bones').classList.toggle('on',debug);draw()};
-$('swap').onclick=()=>{side*=-1;$('livePanel').querySelector('p').textContent='起手时 A 在画面'+(side===1?'右':'左')+'侧，B 在另一侧。封合后由 A 承托。交换后需重新捏合。';$('reset').click()};
+$('swap').onclick=()=>{side*=-1;$('livePanel').querySelector('p').textContent='Start with A on the '+(side===1?'right':'left')+' and B on the opposite side. Pinch again after swapping. A holds the finished crystal.';$('reset').click()};
 function clean(){
  stopEdgeTracker();session++;clearTimeout(timeoutId);
  if(videoCallback!=null)video.cancelVideoFrameCallback?.(videoCallback);
@@ -548,7 +548,7 @@ function clean(){
 }
 let saved;
 function stopCam(error=''){
- clean();live=false;document.body.classList.remove('live');$('camera').textContent='开启摄像头';$('hint').textContent=manualHint;
+ clean();live=false;document.body.classList.remove('live');$('camera').textContent='Start camera';$('hint').textContent=manualHint;
  if(saved){({p,active,twist,marks,yaw,pitch,zoom}=saved);$('labels').classList.toggle('on',marks);setMode(saved.mode)}
  $('msg').hidden=!error;$('msg').textContent=error;update()
 }
@@ -558,13 +558,13 @@ let backend;
 function watchWorker(id,target,ms){
  clearTimeout(timeoutId);
  timeoutId=setTimeout(()=>{
-   if(id===session&&worker===target)target.onerror({message:'识别超时'})
+   if(id===session&&worker===target)target.onerror({message:'Tracking timed out'})
  },ms)
 }
 function launchModel(id,pump,delegate){
  backend=delegate;
  busy=true;
- $('engine').textContent=delegate==='GPU'?'正在加载 GPU…':'GPU 不可用，切换至 CPU…';
+ $('engine').textContent=delegate==='GPU'?'Loading GPU…':'GPU unavailable. Switching to CPU…';
  const workerUrl=asset('worker'),target=worker=new Worker(workerUrl);
  const current=()=>id===session&&worker===target;
  function fail(message){
@@ -573,22 +573,22 @@ function launchModel(id,pump,delegate){
    target.terminate();worker=null;
    if(delegate==='GPU'){
      clearRatesForRetry();
-     try{launchModel(id,pump,'CPU')}catch(e){stopCam('CPU 加载失败：'+e.message)}
-   }else stopCam('本地识别失败：'+message)
+     try{launchModel(id,pump,'CPU')}catch(e){stopCam('Could not start CPU tracking: '+e.message)}
+   }else stopCam('Local tracking failed: '+message)
  }
  function clearRatesForRetry(){
    perfCounts.detect=perfCounts.latency=perfCounts.lag=0;
    $('fps-detect').textContent='—'
  }
  target.onerror=e=>fail(e.message);
- target.onmessageerror=()=>fail('无法读取识别结果');
+ target.onmessageerror=()=>fail('Could not read tracking results');
  target.onmessage=({data:d})=>{
    if(!current())return;
    clearTimeout(timeoutId);
    if(d.error){fail(d.error);return}
    busy=false;
    if(d.ready){
-     $('engine').textContent=delegate+' · 等待视频帧';
+     $('engine').textContent=delegate+' · Waiting for video';
      pump();return
    }
    const elapsed=performance.now()-d.t;
@@ -611,24 +611,24 @@ function launchModel(id,pump,delegate){
 async function startCam(device){
  if(!live)saved={p,active,twist,marks,yaw,pitch,zoom,mode};
  clean();clearRates();let id=session;live=true;playing=false;drag=null;fresh();$('msg').hidden=true;
- document.body.classList.add('live');$('camera').textContent='关闭摄像头';marks=false;$('labels').classList.remove('on');yaw=pitch=0;zoom=1;mode=0;setMode(0);update();
+ document.body.classList.add('live');$('camera').textContent='Stop camera';marks=false;$('labels').classList.remove('on');yaw=pitch=0;zoom=1;mode=0;setMode(0);update();
  try{
- if(!navigator.mediaDevices?.getUserMedia)throw Error('当前环境不支持相机访问，请使用新版浏览器通过 localhost 或 HTTPS 打开');
+ if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera access is unavailable. Open this page in a recent browser using HTTPS or localhost.');
  let input=await openVideo(device,id);
  if(id!==session){input.getTracks().forEach(t=>t.stop());return}
- stream=input;video.srcObject=stream;let track=stream.getVideoTracks()[0];track.onended=()=>{if(id===session)stopCam('摄像头已断开，请检查设备后重新连接。')};
+ stream=input;video.srcObject=stream;let track=stream.getVideoTracks()[0];track.onended=()=>{if(id===session)stopCam('Camera disconnected. Check the connection and try again.')};
  await video.play();if(id!==session)return;
  const settings=track.getSettings?.()||{};
  const hz=settings.frameRate;
- $('format').textContent=video.videoWidth+' × '+video.videoHeight+(hz?'  ·  '+(+hz.toFixed(1))+' fps':'  ·  自动帧率');
+ $('format').textContent=video.videoWidth+' × '+video.videoHeight+(hz?'  ·  '+(+hz.toFixed(1))+' fps':'  ·  Auto frame rate');
  const devices=await videoInputs();if(id!==session)return;
- $('device').replaceChildren(...devices.map((v,i)=>new Option(v.label||'摄像头 '+(i+1),v.deviceId)));
+ $('device').replaceChildren(...devices.map((v,i)=>new Option(v.label||'Camera '+(i+1),v.deviceId)));
  $('device').hidden=devices.length<2;
  $('device').value=settings.deviceId||device||devices[0]?.deviceId||'';
- state.msg='正在本地加载双手模型…';update();
+ state.msg='Loading the hand tracking model locally…';update();
  const pump=sampleCamera(id);
  launchModel(id,pump,'GPU');
- }catch(e){if(id===session)stopCam(({NotAllowedError:'未获得摄像头权限。请在浏览器及系统隐私设置允许相机后重试。',NotFoundError:'未发现可用摄像头，请连接设备后重试。',NotReadableError:'相机正在被占用或无法读取，请稍后重试。'})[e.name]||e.message)}
+ }catch(e){if(id===session)stopCam(({NotAllowedError:'Camera access denied. Allow access in your browser and system settings, then try again.',NotFoundError:'No camera found. Connect a camera and try again.',NotReadableError:'Camera busy or unavailable. Close other camera apps and try again.'})[e.name]||e.message)}
 }
 $('camera').onclick=()=>live?stopCam():startCam();$('device').onchange=e=>startCam(e.target.value);
 $('msg').onclick=()=>$('msg').hidden=true;
@@ -668,10 +668,10 @@ function drawMembrane(){
    if(mode===0)glassPoint([x,y],2.2);
    else{circle(x,y,3.4,'#15355a',true);circle(x,y,2.3,tint,true)}
    if(!marks)return;
-   const label=i===0?'A 捏点':span<=1?'B 捏点':i===1?'拇指':'食指';
+   const label=i===0?'A pinch':span<=1?'B pinch':i===1?'Thumb':'Index';
    const dir=i===0?0:Math.sign(x-mid[0])||(i===1?-1:1);
-   const X=clamp(x+dir*34,28,W-28),Y=clamp(y+(i===0?-26:16),12,H-12);
-   line([x,y],[X,Y],tint,1);ctx.fillStyle='#0c1c32ed';ctx.fillRect(X-24,Y-11,48,22);textAt(label,X,Y,tint,12)
+   const X=clamp(x+dir*38,32,W-32),Y=clamp(y+(i===0?-26:16),12,H-12);
+   line([x,y],[X,Y],tint,1);ctx.fillStyle='#0c1c32ed';ctx.fillRect(X-28,Y-11,56,22);textAt(label,X,Y,tint,12)
  })
 }
 

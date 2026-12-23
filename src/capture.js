@@ -36,17 +36,17 @@ function clearRates(){
  level=1;slow=fast=0;
  perfCounts={t:performance.now(),input:0,detect:0,draw:0,latency:0,width:0,lag:0,paint:0,painted:0};
  for(const key of ['input','detect','draw'])$('fps-'+key).textContent='—';
- $('format').textContent='优先尝试 1080p · 60 fps';
- $('timings').textContent='';$('engine').textContent='等待相机…'
+ $('format').textContent='Requesting 1080p · 60 fps';
+ $('timings').textContent='';$('engine').textContent='Waiting for camera…'
 }
 function reportRates(now){
  const c=perfCounts,dt=now-c.t;
  if(dt<1000)return;
  if(c.detect){
    const ms=c.latency/c.detect;
-   $('engine').textContent=backend+' · 分析宽度 '+c.width+' px · '+ms.toFixed(1)+' ms/帧';
-   $('timings').textContent='视频回调 → 识别 '+(c.lag/c.detect).toFixed(1)+' ms'+
-     (c.painted?' · 待绘 '+(c.paint/c.painted).toFixed(1)+' ms':'');
+   $('engine').textContent=backend+' · Input width '+c.width+' px · '+ms.toFixed(1)+' ms/frame';
+   $('timings').textContent='Video to detection '+(c.lag/c.detect).toFixed(1)+' ms'+
+     (c.painted?' · Render wait '+(c.paint/c.painted).toFixed(1)+' ms':'');
    c.latency=c.lag=c.paint=c.painted=0
  }
  for(const k of ['input','detect','draw']){
@@ -112,7 +112,7 @@ function sampleCamera(id){
      perfCounts.width=frame.width;
      worker.postMessage({frame,t},[frame]);
      watchWorker(id,worker,5000)
-   }catch(e){frame?.close();if(id===session)stopCam('视频帧读取失败：'+e.message)}
+   }catch(e){frame?.close();if(id===session)stopCam('Could not read video frame: '+e.message)}
  }
  function tick(now,meta){
    if(id!==session)return;

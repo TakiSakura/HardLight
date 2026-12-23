@@ -35,3 +35,14 @@ video,#livePanel,.live aside>:not(#livePanel),.live .player,.live #start,.live #
 #engine{font:12px system-ui;color:#a6bdd8;margin-bottom:22px;font-variant-numeric:tabular-nums}
 #grid{pointer-events:none}.live #grid{display:none}
 #engine{margin-bottom:3px}#timings{font:12px system-ui;color:#9fb3cc;margin-bottom:22px}
+
+/* Keep longer labels and instructions visible on narrow screens. */
+.toolbar,.info .row,nav{flex-wrap:wrap;gap:6px}
+.live #hint{white-space:normal;width:max-content;max-width:95%}
+#hint{padding-inline:8px}
+#rates{flex-wrap:wrap}
+.stage button{white-space:normal}
+@media(max-width:985px){header .brand small{display:none}}
+@media(max-width:700px){header .brand{display:none}header nav{width:100%;justify-content:center}}
+@media(max-width:500px){header{height:auto;min-height:60px;padding:6px}header nav{gap:4px}.info h2{font-size:16px}.info .row{align-items:baseline}#readout{font-size:11px}}
+@media(max-width:365px){#steps{grid-template-columns:1fr}}
