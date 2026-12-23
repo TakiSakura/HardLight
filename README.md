@@ -1,49 +1,47 @@
-# HardLight · 指尖光体
+# HardLight
 
-用两只手拉出一根光线，撑成三角面，再翻腕把两翼合成一颗青蓝色双锥。张开手掌托住它，握拳收起。
+[**Try HardLight in your browser**](https://takisakura.github.io/HardLight/)
 
-![双锥封合后的青蓝半透明切面与柔光棱线](preview.png)
+Pinch a thread of light between your fingers, stretch it into a triangle, then turn your wrists to fold it into a translucent blue crystal. Balance it on your palm and close your fist to make it disappear.
 
-## 快速体验
+![A translucent cyan crystal with softly glowing edges in the HardLight preview](preview.png)
 
-1. 在 GitHub 点击 **Code → Download ZIP**，解压后用近期版本的 Chrome 或 Edge 打开 [HardLight.html](HardLight.html)。页面内置模型和运行库，可离线使用。
-2. 点击 **成品预览** 查看双锥。拖动旋转，滚轮缩放。使用时间轴逐步查看每个动作。预览无需摄像头。
-3. 点击 **开启摄像头** 并允许访问。多台设备可在相机面板切换，包括内置、USB 和系统识别为摄像头的手机。请让双手和手腕都在画面中。
+## Try it
 
-如果直接打开文件时浏览器限制了相机或 Worker，可在仓库根目录运行以下命令，再访问 [本机页面](http://localhost:8000/HardLight.html)。
+Open the [live demo](https://takisakura.github.io/HardLight/) in a recent desktop version of Chrome or Edge. The first load downloads about 24 MB, including the hand tracking model. The interface is in Chinese.
+
+- **Preview without a camera** — Select **成品预览**. Drag to rotate the crystal and scroll to zoom. Use the timeline to study the gestures.
+- **Use your hands** — Select **开启摄像头** and allow camera access. Choose a camera in the side panel and keep both hands and wrists in view. Select **关闭摄像头** to release the camera.
+- **Run offline** — Choose **Code → Download ZIP**, extract it and open `HardLight.html`. The model and runtime are embedded in that file.
+
+## Gesture guide
+
+In the mirrored view, the hand on the right starts as **A** and the hand on the left as **B**. Select **交换 A / B** to swap roles. Press **Space** to restart.
+
+| Stage | What to do |
+| --- | --- |
+| Draw a thread | Pinch thumb and index finger on each hand. Keep B low and lift A. |
+| Stretch a face | Keep A pinched. Spread B’s thumb and index finger to move the two lower corners. |
+| Change grip | Pinch B again and bring the two pinches close together. Wait for the guide to advance. |
+| Weave | Move your hands apart. On each hand, use the thumb, middle finger and little finger to control three corners. |
+| Fold | Turn your wrists inward and bring your hands together. Interlace your fingers until the two cones lock into place. |
+| Hold and release | Open A and slowly move B away. Move or turn A to control the crystal. Close your fist to dismiss it. |
+
+## Camera and privacy
+
+MediaPipe processes video locally in your browser. HardLight requests video only and does not record or upload camera frames. It asks for 1080p at 60 fps when available and falls back to supported camera settings. Tracking tries the GPU first and can fall back to the CPU.
+
+If tracking jumps, enable **手部骨架** to inspect the landmarks. Keep your wrists in frame and avoid prolonged finger overlap. The camera panel shows input, detection and rendering rates separately. Live tracking requires Web Workers and WebAssembly SIMD.
+
+If the browser blocks the camera or worker when opening a local file, run the following command from the repository root and open [HardLight on localhost](http://localhost:8000/HardLight.html). On Windows, use `py` in place of `python3`. Use HTTPS when hosting remotely.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Windows 可将 `python3` 换成 `py`。部署到其他主机时请使用 HTTPS。
+## Build and test
 
-## 手势
-
-默认按镜像画面分配角色，右侧是 A，左侧是 B。点击 **交换 A / B** 可反转分工。按空格键重新开始。
-
-| 阶段 | 动作 |
-| --- | --- |
-| 拉线 | 两手各用拇指和食指捏合。B 留在下方，A 往上提。 |
-| 撑面 | 保持 A 捏合，分开 B 的拇指和食指，分别移动两个底角。 |
-| 换握 | 合拢 B，让两个捏点靠近，等引导切换到双锥编织。 |
-| 编织 | 双手向两侧展开，每只手的拇指、中指和小指控制三个角。 |
-| 回卷 | 翻转手腕，将双手向中间收回，让手指交错，等两个锥体封合。 |
-| 托举 | A 摊开手掌，B 缓慢撤离。移动或转动 A 控制双锥，握拳抓灭。 |
-
-## 运行与隐私
-
-手部关键点由 MediaPipe 在本机处理。应用只请求视频，不录制或上传摄像头画面。点击 **关闭摄像头** 释放设备。
-
-相机优先请求 1080p、60 fps，实际分辨率和帧率由浏览器与设备协商。识别优先使用 GPU，失败时回退到 CPU。编织时若一只手在边缘漏检，独立的本地模型会尝试补识别。相机面板分别显示输入、识别和绘制帧率。
-
-- **识别不稳**　让手腕入镜，避免手指长时间重叠。可打开手部骨架检查跟踪点。
-- **相机打不开**　检查系统与浏览器权限，关闭占用相机的应用，再尝试本机页面。
-- **运行环境**　实时模式需要支持摄像头、Web Workers 和 WebAssembly SIMD 的现代浏览器。不同设备的可用帧率和追踪效果会有差异。
-
-## 从源码构建
-
-在仓库根目录运行。构建只需 Python 3，测试需要 Node.js 18 或更新版本。无需安装 npm 依赖。
+Edit the files in `src/`. Python 3 builds the standalone HTML, and Node.js 18 or later runs the simulated camera and gesture tests. No npm install is needed.
 
 ```sh
 python3 src/build.py
@@ -51,13 +49,15 @@ node src/test-camera.cjs
 node src/test-tracking.cjs
 ```
 
-构建会覆盖根目录的 `HardLight.html`。请在 `src/` 修改源码。相机测试使用模拟设备，追踪测试使用合成手势。
+The build overwrites `HardLight.html`. Commit the rebuilt file with your source changes. GitHub Pages serves the root of `main`, where `index.html` opens the standalone demo.
 
-| 文件 | 用途 |
+| Files in `src/` | Purpose |
 | --- | --- |
-| `src/template.html`、`src/camera.css`、`src/panel` | 预览、视图和相机面板 |
-| `src/capture.js`、`src/worker.js` | 视频采集、帧调度和模型推理 |
-| `src/camera.js`、`src/contacts.js` | 双手分配、动作阶段、指尖稳定和局部补识别 |
-| `src/prism.js`、`src/optics.js` | 光体切面、边缘柔光和手指遮挡 |
+| `template.html`, `camera.css`, `panel` | Preview, controls and camera panel |
+| `capture.js`, `worker.js` | Frame capture, scheduling and inference |
+| `camera.js`, `contacts.js` | Hand assignment, gesture transitions, fingertip stabilization and recovery |
+| `prism.js`, `optics.js` | Crystal facets, edge glow and finger occlusion |
 
-项目内置 Google MediaPipe Tasks Vision 0.10.22-rc.20250304 的运行文件和手部模型 `src/hand.task`。第三方运行库信息见 [package.json](src/package/package.json) 和 [Apache 2.0 许可文本](src/LICENSE)。
+## Third-party components
+
+HardLight bundles Google MediaPipe Tasks Vision 0.10.22-rc.20250304 and the hand landmark model in `src/hand.task`. See the [runtime package metadata](src/package/package.json) and [Apache License 2.0](src/LICENSE).
