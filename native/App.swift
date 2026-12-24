@@ -21,6 +21,13 @@ final class Display:NSObject,MTKViewDelegate {
         }
     }
     var mode=Mode.crystal
+    var pinkCards=false {
+        didSet {
+            guard oldValue != pinkCards,mode == .cards else{return}
+            changed=true
+            if viewport?.isPaused==true {viewport?.draw()}
+        }
+    }
     var previewStart=ProcessInfo.processInfo.systemUptime
     var occlude=true
     var rates:LiveRates?
@@ -39,6 +46,7 @@ final class Display:NSObject,MTKViewDelegate {
         if let scene {current=scene}
         else if demo != nil {current=mode == .spin ? SpinPreview.scene(elapsed):SnowPreview.scene(elapsed)}
         else {current=Scene.preview(elapsed,mode)}
+        current.pinkCards = mode == .cards && pinkCards
         if !occlude {current.fingers=[]}
         if let rates,scene != nil {
             var trace=timing
@@ -294,6 +302,14 @@ private struct SpinStats {
     @Published var status="Preparing tracking…"
     @Published var ready=false
     @Published var active=false
+    @Published var pinkCards=UserDefaults.standard.bool(forKey:"PinkCards") {
+        didSet {
+            display?.pinkCards=pinkCards
+            if !CommandLine.arguments.contains("--smoke-test") {
+                UserDefaults.standard.set(pinkCards,forKey:"PinkCards")
+            }
+        }
+    }
     @Published var mode=Mode.crystal {
         didSet {
             if oldValue.usesLiDAR != mode.usesLiDAR {
@@ -431,7 +447,9 @@ private struct SpinStats {
     }
     private func configurePreview() {
         showTiming=CommandLine.arguments.contains("--latency")
-        if spinTest || CommandLine.arguments.contains("--spin-preview") {mode = .spin}
+        display?.pinkCards=pinkCards
+        if CommandLine.arguments.contains("--pink-preview") {mode = .cards;pinkCards=true}
+        else if spinTest || CommandLine.arguments.contains("--spin-preview") {mode = .spin}
         else if snowTest {mode = .snow}
         else if crystalTest {mode = .crystal}
         else if cardsTest || CommandLine.arguments.contains("--cards-preview") {mode = .cards}
@@ -697,6 +715,15 @@ struct SpatialControls:View {
             Toggle("Top view",isOn:$app.diagram).keyboardShortcut("d",modifiers:[])
             Toggle("Fast follow",isOn:$app.spatialOptions.rapid).keyboardShortcut("t",modifiers:[])
             Spacer()
+            if app.mode == .cards {
+                Picker("Card colour",selection:$app.pinkCards) {
+                    Text("Blue").tag(false)
+                    Text("Pink").tag(true)
+                }
+                .labelsHidden().pickerStyle(.segmented).frame(width:122)
+                .help("Change the card faces, backs, glow and particles without resetting the fan.")
+                Divider().frame(height:14)
+            }
             Text("Bend").foregroundStyle(.secondary)
             Button {app.bend(-0.25)} label:{Image(systemName:"chevron.left")}.keyboardShortcut(.leftArrow,modifiers:[])
             Text(String(format:"%.2f×",app.spatialOptions.arc)).monospacedDigit().frame(width:48)
@@ -754,7 +781,8 @@ struct TakeBar:View {
 struct StudioView:View {
     @StateObject private var app=Studio()
     private var ice:Color {
-        app.mode.usesLiDAR ? Color(red:0.37,green:0.95,blue:0.79):app.mode == .stack ? Color(red:0.76,green:0.71,blue:1):Color(red:0.41,green:0.86,blue:1)
+        if app.mode == .cards && app.pinkCards {return Color(red:1,green:0.59,blue:0.82)}
+        return app.mode.usesLiDAR ? Color(red:0.37,green:0.95,blue:0.79):app.mode == .stack ? Color(red:0.76,green:0.71,blue:1):Color(red:0.41,green:0.86,blue:1)
     }
     var body:some View {
         VStack(spacing:0) {

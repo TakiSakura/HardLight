@@ -432,8 +432,30 @@ func testCards(_ hands:[Hand],_ k:MetricK,
         card.orbit.lowHalf = .zero
         card.orbit.z=0
         card.style.z=tilt
-        let pixels=render(Scene(video:image,faces:[],ice:[card]))
+        var scene=Scene(video:image,faces:[],ice:[card])
+        let pixels=render(scene)
         precondition(pixels.count==width*height*4)
+        // Compare the same frame before, during and after a finish switch.
+        scene.pinkCards=true
+        let pink=render(scene)
+        scene.pinkCards=false
+        precondition(render(scene)==pixels)
+        func rosePixels(_ bytes:[UInt8])->Int {
+            var count=0
+            for i in stride(from:0,to:bytes.count,by:4) {
+                if Int(bytes[i+2])>Int(bytes[i])+16 && bytes[i]>bytes[i+1] {count+=1}
+            }
+            return count
+        }
+        precondition(rosePixels(pink)>5000 && rosePixels(pixels)<100)
+        if tilt==0 {
+            scene.pinkCards=true
+            let burst=SnowArt(ice:[card]).shatter(0.15)
+            for kind:Float in [1,2] {
+                scene.ice=burst.ice.filter{$0.style.w==kind}
+                precondition(rosePixels(render(scene))>50)
+            }
+        }
         var blue=0,bright=0,navy=0,core=0
         for y in -200...200 {for x in -200...200 {
             let i=4*((height/2+y)*width+width/2+x)
@@ -453,6 +475,7 @@ func testCards(_ hands:[Hand],_ k:MetricK,
     }
     face(0)
     face(.pi)
+    print("PASS Cards pink front, reverse, flash, shards and reversible palette switch")
 
     // Fix pose and light phase. Sample the foil inside the corners so
     // independently animated glints cannot affect the comparison.

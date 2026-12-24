@@ -191,6 +191,7 @@ fragment float4 snowLight(Raster in [[stage_in]],constant float4 &size [[buffer(
     float r=length(p);
     float opacity=f.style.y;
     bool prism=f.surface.w==0 && f.orbit.w==1;
+    bool rose=f.surface.w==0 && f.orbit.w==2;
     // A narrow metric strip carries the exposed Snowflake track.
     // Only its inner section fades as the rotating spoke aligns.
     if(f.style.w==-2.f) {
@@ -202,8 +203,8 @@ fragment float4 snowLight(Raster in [[stage_in]],constant float4 &size [[buffer(
     if(f.style.w==1) {
         float haze=exp(-4.4*r*r)*.78+exp(-36*r*r)*.74;
         float beam=exp(-75*p.y-2*p.x);
-        float3 base=prism?float3(.96,.34,.94):float3(.01,.71,1);
-        return float4(mix(base,prism?float3(1,.92,1):float3(.82,1,1),saturate(haze-.57+beam)),
+        float3 base=rose?float3(1,.29,.61):prism?float3(.96,.34,.94):float3(.01,.71,1);
+        return float4(mix(base,rose?float3(1,.94,.98):prism?float3(1,.92,1):float3(.82,1,1),saturate(haze-.57+beam)),
                       saturate(haze+beam)*(1-smoothstep(.76f,1.1f,r))*opacity);
     }
     bool link=f.style.w<0;
@@ -213,8 +214,8 @@ fragment float4 snowLight(Raster in [[stage_in]],constant float4 &size [[buffer(
     float unit=1/max(1.f,radius*min(size.x/size.z,size.y/size.w));
     if(f.style.w>1) {
         float s=1-p.x-3.6*p.y;
-        float3 base=prism?float3(.68,.36,.98):float3(.09,.71,1);
-        return float4(mix(base,prism?float3(1,.87,.99):float3(.8,1,1),saturate(1-abs(s)*2)),
+        float3 base=rose?float3(.96,.24,.53):prism?float3(.68,.36,.98):float3(.09,.71,1);
+        return float4(mix(base,rose?float3(1,.94,.98):prism?float3(1,.87,.99):float3(.8,1,1),saturate(1-abs(s)*2)),
                       smoothstep(-unit,unit,s)*opacity);
     }
     if(r>1.115)discard_fragment();
@@ -321,6 +322,7 @@ struct PrismVarying {
     float2 material; // transparency, apparent depth
     uint side [[flat]];
     uint motif [[flat]];
+    uint pink [[flat]];
 };
 
 constant float2 profile[10]={
@@ -369,7 +371,7 @@ vertex PrismVarying stackVertex(uint i [[vertex_id]],uint id [[instance_id]],
     float viewDepth=(1.f+f.orbit.z)*w;
     float4 position=float4(clip,.37f*viewDepth*w,w);
     return {position,model,float3(transverse,shape.x,blade),
-            float2(f.style.y,f.orbit.z),uint(wall),0u};
+            float2(f.style.y,f.orbit.z),uint(wall),0u,0u};
 }
 // A solid, double-sided card. Five samples per corner give a rounded
 // perimeter, with an actual edge between the two printed faces.
@@ -416,7 +418,7 @@ vertex PrismVarying cardVertex(uint i [[vertex_id]],uint id [[instance_id]],
     float2 clip=plane*min(size.x/size.z,size.y/size.w)/size.xy*float2(2,-2);
     float viewDepth=(1.f+f.orbit.z)*w;
     return {float4(clip,cardLayer(f.handoff.y,viewDepth)*w,w),model,float3(local,f.orbit.w),
-            float2(f.style.y,f.orbit.z),tri==0u ? cardBackSide:(tri==1u ? 2u:3u),uint(f.handoff.y)%3u};
+            float2(f.style.y,f.orbit.z),tri==0u ? cardBackSide:(tri==1u ? 2u:3u),uint(f.handoff.y)%3u,uint(f.handoff.w)};
 }
 
 
@@ -434,9 +436,17 @@ vertex PrismVarying cardGlintVertex(uint i [[vertex_id]],uint id [[instance_id]]
     float2 anchor;
     float radius;
     float intensity;
-    if(corner) {
+    // Two extra strips for rose light, projected in the card's own
+    // plane. They foreshorten with the face and pass the same depth test.
+    bool wisp=j>=10u;
+    if(wisp) {
+        anchor=float2((j==10u?1.f:-1.f)*(.61f+.27f*(1.f+quad.x)),1.34f*quad.y);
+        radius=0.f;
+        intensity=.84f;
+    } else if(corner) {
         anchor=cardCorner(j*5u+2u);
         radius=.27f+.20f*pulse;
+        if(f.handoff.w==1.f)radius*=1.42f;
         intensity=.06f+.94f*pulse;
     } else {
         float a=seed*1.39f+time;
@@ -456,10 +466,19 @@ vertex PrismVarying cardGlintVertex(uint i [[vertex_id]],uint id [[instance_id]]
     float2 plane=(f.pose.xy-.5f*size.zw)*w+(model.xy+offset)*f.pose.z-f.orbit.xy*dz;
     float2 clip=plane*min(size.x/size.z,size.y/size.w)*float2(2,-2)/size.xy;
     float viewDepth=(1.f+f.orbit.z)*w;
-    return {float4(clip,cardLayer(f.handoff.y,viewDepth)*w,w),model,float3(quad,radius),
-            float2(f.style.y*intensity,f.orbit.z),corner ? 4u:5u,0u};
+    return {float4(clip,cardLayer(f.handoff.y,viewDepth)*w,w),model,float3(quad,wisp ? time+seed:radius),
+            float2(f.style.y*intensity,f.orbit.z),wisp ? 7u:(corner ? 4u:5u),0u,uint(f.handoff.w)};
 }
 float4 cardSpark(PrismVarying v) {
+    if(v.side==7u) {
+        float x=.5f+.5f*v.edge.x,y=v.edge.y,t=v.edge.z;
+        float wave=sin(3.7f*y+1.7f*t);
+        float d=x-(.23f+.143f*wave+.25f*y*y);
+        float fade=(1.f-smoothstep(.45f,1.f,abs(y)))*(1.f-smoothstep(.55f,1.f,x));
+        float mist=.17f*exp2(-14.f*d*d);
+        float strand=.22f*exp2(-48.f*abs(d))*(.5f+.5f*cos(5.f*y-2.f*t));
+        return float4(float3(1,.37,.66)+float3(0,.28,.21)*wave*wave,(mist+strand)*fade*v.material.x);
+    }
     float2 q=abs(v.edge.xy);
     float px=clamp(.52f*fwidth(v.edge.x),.002f,.18f);
     float r=length(q);
@@ -470,6 +489,10 @@ float4 cardSpark(PrismVarying v) {
     float minor=exp(-q.x/(thin*1.4f)-8.f*q.y);
     float strength=star*1.8f+major+minor+.28f*exp(-9.f*r);
     float3 tint=mix(float3(.31,.56,1),float3(.98,1,1),saturate(strength));
+    if(v.pink!=0u) {
+        strength+=.55f*exp(-q.y/thin-1.7f*q.x)+.2f*exp(-6.f*r);
+        tint=mix(float3(1,.29,.62),float3(1,.99,1),saturate(strength));
+    }
     return float4(tint,saturate(strength)*(1.f-smoothstep(.72f,1.f,r))*v.material.x);
 }
 
@@ -536,6 +559,31 @@ float3 cardReverse(float2 p,float aa,float cold,float shine) {
                cardStroke(frame-.010f,.007f,aa));
 }
 
+// Rose enamel. The print masks are shared with blue, including the
+// three foil centres. Keep the hot specular line separate from the dye.
+float3 roseFace(float2 p,float trim,float stamp,float frame,float phase,float light,float shine,float aa) {
+    float pool=exp2(-3.2f*dot(p,p));
+    float ripple=sin(7.f*p.x+3.f*p.y+phase)+.34f*sin(14.f*p.y-2.f*phase);
+    float veil=.5f+.5f*cos(27.f*p.x+6.f*p.y+2.5f*ripple-1.8f*phase);
+    float caustic=exp2(-24.f*powr(abs(p.y-.77f+.12f*ripple),2.f));
+    float3 ink=mix(float3(.17,.055,.14),float3(.57,.21,.34),.74f*pool+.19f*light+.07f*shine);
+    ink+=float3(.16,.115,.13)*veil*veil*caustic;
+    ink+=float3(.047,.022,.034)*shine;
+    ink+=float3(.30,.077,.16)*exp(-24.f*max(frame,0.f));
+    float3 foil=mix(float3(.56,.22,.36),float3(1,.57,.86),
+                    saturate(.48f-.48f*p.y+.23f*light+.17f*shine));
+    ink=mix(ink,foil,saturate(1.23f*trim));
+    ink+=float3(.33,.37,.29)*saturate((trim-.77f)*4.6f);
+    float3 gem=mix(float3(.61,.23,.42),float3(1,.54,.84),
+                   1.f-smoothstep(-.35f,.54f,p.y));
+    gem+=float3(.11,.065,.07)*(shine+.55f*light);
+    ink=mix(ink,gem,saturate(1.36f*stamp));
+    float bevel=saturate((stamp-.74f)*3.9f+.52f*fwidth(stamp));
+    ink=mix(ink,float3(1,.94,.99),bevel);
+    float rim=cardStroke(frame-.011f,.009f,aa);
+    return mix(ink,mix(float3(1,.59,.8),float3(1,.98,1),.39f+.43f*light+.18f*shine),rim);
+}
+
 float4 cardPaint(PrismVarying v,texture2d_array<float> prints) {
     float2 p=v.edge.xy,q=abs(p);
     float phase=v.edge.z;
@@ -550,9 +598,14 @@ float4 cardPaint(PrismVarying v,texture2d_array<float> prints) {
     float sheen=p.x+.44f*p.y+.85f*n.x-.42f*n.y-1.64f*sin(phase);
     float shine=exp2(-45.f*sheen*sheen);
     float cold=.5f+.5f*cos(5.f*p.x-3.f*p.y+phase+2.f*n.x);
-    if(v.side==cardBackSide)return float4(saturate(cardReverse(p,aa,cold,shine)),v.material.x);
+    if(v.side==cardBackSide) {
+        float3 back=saturate(cardReverse(p,aa,cold,shine));
+        if(v.pink!=0u)back=saturate(float3(1.24f*back.b,.75f*back.g+.16f*back.r,.76f*back.b+.24f*back.r));
+        return float4(back,v.material.x);
+    }
     if(v.side==3u) {
         float t=.16f+.4f*cold+.3f*shine+.22f*abs(n.y);
+        if(v.pink!=0u)return float4(mix(float3(.71,.12,.34),float3(1,.94,.98),t),v.material.x);
         return float4(mix(blue,pearl,t),v.material.x);
     }
 
@@ -563,6 +616,7 @@ float4 cardPaint(PrismVarying v,texture2d_array<float> prints) {
     float trim=prints.sample(printSampler,st,0u).r;
     float stamp=prints.sample(printSampler,st,1u+v.motif).r;
     float frame=-cardBox(q,float2(.61f,1.f),.044f);
+    if(v.pink!=0u)return float4(saturate(roseFace(p,trim,stamp,frame,phase,cold,shine,aa)),v.material.x);
     float3 ink=mix(float3(.038,.092,.205),float3(.115,.232,.412),
                    .17f+.28f*cold+.36f*saturate(length(p)));
     ink+=float3(.018,.032,.062)*shine+blue*.27f*exp(-24.f*frame);
@@ -619,7 +673,7 @@ float4 prismPaint(PrismVarying v) {
 }
 
 fragment float4 stackFacet(PrismVarying v [[stage_in]], texture2d_array<float> prints [[texture(3)]]) {
-    float4 paint=(v.side==4u || v.side==5u) ? cardSpark(v):v.side>=2u ? cardPaint(v,prints):prismPaint(v);
+    float4 paint=(v.side==4u || v.side==5u || v.side==7u) ? cardSpark(v):v.side>=2u ? cardPaint(v,prints):prismPaint(v);
     float3 body=paint.rgb;
     float a=paint.a;
     if(a<=.0001f)discard_fragment();
@@ -638,11 +692,12 @@ fragment float4 stackLight(Raster v [[stage_in]],texture2d<float> plates [[textu
     float4 haze=halo.sample(linearSampler,v.xy);
     // Carry the cyan draw material onto the solid ridges and side walls.
     if(cards==2u)ice.rgb=float3(ice.g*ice.g/max(.0001f,ice.a),.75f*ice.r+.25f*ice.g,min(ice.a,ice.b*1.16f));
-    float glow=saturate(haze.a*(cards==1u ? 1.32f:1.46f));
+    float glow=saturate(haze.a*(cards==3u ? 1.10f:cards==1u ? 1.32f:1.46f));
     float alpha=ice.a+(1-ice.a)*glow;
     float3 tint=mix(float3(.67,.32,.95),float3(1,.62,.94),saturate(haze.a*2));
     if(cards==1u)tint=mix(float3(.19,.21,.92),float3(.42,.59,1),saturate(haze.a*2));
     if(cards==2u)tint=mix(float3(.01,.35,.96),float3(.12,.88,1),saturate(haze.a*2));
-    float3 rgb=ice.rgb*(1+(cards==1u ? .025f:.24f)*haze.a)+(1-ice.a)*tint*glow;
+    if(cards==3u)tint=mix(float3(.97,.17,.45),float3(1,.61,.81),saturate(haze.a*2));
+    float3 rgb=ice.rgb*(1+(cards==1u || cards==3u ? .025f:.24f)*haze.a)+(1-ice.a)*tint*glow;
     return float4(rgb/max(alpha,.0001f),alpha);
 }

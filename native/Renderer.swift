@@ -17,6 +17,7 @@ struct Scene {
     var snowMesh:[SIMD4<Float>]=[]
     var replaySize:V?
     var replayHands=[Hand]()
+    var pinkCards=false
     static func preview(_ time:Double,_ mode:Mode = .crystal)->Scene {
         if mode == .spin {return SpinPreview.scene(time)}
         if mode == .cards {return cardPreview(time)}
@@ -220,8 +221,16 @@ final class Renderer {
         desc.colorAttachments[0].storeAction = .store
         guard let cmd=queue.makeCommandBuffer() else {return nil}
         var size=SIMD4<Float>(Float(target.width),Float(target.height),Float(width),Float(height))
-        let plates=scene.ice.filter{$0.isPlate}
-        let sprites=plates.isEmpty ? scene.ice:scene.ice.filter{!$0.isPlate}
+        var plates=scene.ice.filter{$0.isPlate}
+        var sprites=plates.isEmpty ? scene.ice:scene.ice.filter{!$0.isPlate}
+        // The finish is local to this render. A paused recording can be
+        // recoloured without changing its solver, stored poses or depth.
+        if scene.pinkCards {
+            for i in plates.indices where plates[i].isCard {plates[i].handoff.w=1}
+            for i in sprites.indices where sprites[i].style.w==1 || sprites[i].style.w==2 {
+                sprites[i].orbit.w=2
+            }
+        }
         if !plates.isEmpty && !stack.prepare(plates,cmd,size,realDepth) {return nil}
         guard let enc=cmd.makeRenderCommandEncoder(descriptor:desc) else {return nil}
         enc.setRenderPipelineState(pipeline)
@@ -541,7 +550,7 @@ private final class StackPass {
         if cards {
             enc.setRenderPipelineState(glints)
             enc.setDepthStencilState(readDepth)
-            enc.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:6*10,instanceCount:plates.count)
+            enc.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:6*(plates[0].handoff.w==1 ? 12:10),instanceCount:plates.count)
         }
         enc.endEncoding()
         downsample.encode(commandBuffer:cmd,sourceTexture:b.resolved,destinationTexture:b.small)
@@ -552,7 +561,7 @@ private final class StackPass {
     func draw(_ enc:MTLRenderCommandEncoder,first:SnowSprite) {
         guard let b=buffers else {return}
         enc.setRenderPipelineState(composite)
-        var cardLight:UInt32=first.isCard ? 1:first.orbit.w<0 ? 2:0
+        var cardLight:UInt32=first.isCard ? (first.handoff.w==1 ? 3:1):first.orbit.w<0 ? 2:0
         enc.setFragmentBytes(&cardLight,length:4,index:6)
         enc.setFragmentTexture(b.resolved,index:0)
         enc.setFragmentTexture(b.halo,index:1)

@@ -141,6 +141,9 @@ import simd
         let visible=checkMasks("Spatial",scene)
         precondition(lit(scene,nil,confidence)==visible)
         let visibleCards=checkMasks("Cards",cards)
+        var pink=cards
+        pink.pinkCards=true
+        _=checkMasks("Pink Cards",pink)
         // Leave both spatial masks active. Even an erroneous mask update
         // on the original renderer must have no effect on Stack output.
         near.withUnsafeBufferPointer {z in
