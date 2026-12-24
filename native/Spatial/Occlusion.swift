@@ -103,7 +103,7 @@ final class MetricOcclusion:CrystalDepthBinding {
     }
 
     static func source(_ original:String)throws ->String {
-        let entry="fragment float4 stackFacet(PrismVarying v [[stage_in]]) {"
+        let entry="fragment float4 stackFacet(PrismVarying v [[stage_in]], texture2d_array<float> prints [[texture(3)]]) {"
         let exit="    return float4(body*a,a);"
         guard original.components(separatedBy:entry).count==2,
               original.components(separatedBy:exit).count==2 else {
@@ -271,6 +271,7 @@ final class MetricOcclusion:CrystalDepthBinding {
         """
         let fragment="""
         fragment float4 stackFacet(PrismVarying v [[stage_in]],
+                                    texture2d_array<float> prints [[texture(3)]],
                                     constant float4 &dims [[buffer(0)]],
                                     constant float2 &occ [[buffer(1)]],
                                     texture2d<float,access::read> sceneZ [[texture(0)]],

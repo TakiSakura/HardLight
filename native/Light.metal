@@ -320,6 +320,7 @@ struct PrismVarying {
     float3 edge; // transverse position, distance along branch, light at the growth front
     float2 material; // transparency, apparent depth
     uint side [[flat]];
+    uint motif [[flat]];
 };
 
 constant float2 profile[10]={
@@ -368,7 +369,7 @@ vertex PrismVarying stackVertex(uint i [[vertex_id]],uint id [[instance_id]],
     float viewDepth=(1.f+f.orbit.z)*w;
     float4 position=float4(clip,.37f*viewDepth*w,w);
     return {position,model,float3(transverse,shape.x,blade),
-            float2(f.style.y,f.orbit.z),uint(wall)};
+            float2(f.style.y,f.orbit.z),uint(wall),0u};
 }
 // A solid, double-sided card. Five samples per corner give a rounded
 // perimeter, with an actual edge between the two printed faces.
@@ -415,7 +416,7 @@ vertex PrismVarying cardVertex(uint i [[vertex_id]],uint id [[instance_id]],
     float2 clip=plane*min(size.x/size.z,size.y/size.w)/size.xy*float2(2,-2);
     float viewDepth=(1.f+f.orbit.z)*w;
     return {float4(clip,cardLayer(f.handoff.y,viewDepth)*w,w),model,float3(local,f.orbit.w),
-            float2(f.style.y,f.orbit.z),tri==0u ? cardBackSide:(tri==1u ? 2u:3u)};
+            float2(f.style.y,f.orbit.z),tri==0u ? cardBackSide:(tri==1u ? 2u:3u),uint(f.handoff.y)%3u};
 }
 
 
@@ -456,7 +457,7 @@ vertex PrismVarying cardGlintVertex(uint i [[vertex_id]],uint id [[instance_id]]
     float2 clip=plane*min(size.x/size.z,size.y/size.w)*float2(2,-2)/size.xy;
     float viewDepth=(1.f+f.orbit.z)*w;
     return {float4(clip,cardLayer(f.handoff.y,viewDepth)*w,w),model,float3(quad,radius),
-            float2(f.style.y*intensity,f.orbit.z),corner ? 4u:5u};
+            float2(f.style.y*intensity,f.orbit.z),corner ? 4u:5u,0u};
 }
 float4 cardSpark(PrismVarying v) {
     float2 q=abs(v.edge.xy);
@@ -535,7 +536,7 @@ float3 cardReverse(float2 p,float aa,float cold,float shine) {
                cardStroke(frame-.010f,.007f,aa));
 }
 
-float4 cardPaint(PrismVarying v) {
+float4 cardPaint(PrismVarying v,texture2d_array<float> prints) {
     float2 p=v.edge.xy,q=abs(p);
     float phase=v.edge.z;
     float3 n=cross(dfdx(v.model),dfdy(v.model));
@@ -555,64 +556,30 @@ float4 cardPaint(PrismVarying v) {
         return float4(mix(blue,pearl,t),v.material.x);
     }
 
-    // Smoked blue enamel under a moving reflection.
-    float3 ink=mix(float3(.021f,.048f,.128f),float3(.108f,.164f,.318f),
-                   .18f+.53f*cold+.12f*p.y);
-    float mist=sin(p.x*6.f+phase)*sin(7.f*p.y-phase)+.38f*sin(12.f*p.x+8.f*p.y+phase);
-    ink+=float3(.028f,.036f,.074f)*(.64f*mist+.68f*shine);
-    float frame=-cardBox(q,float2(.61f,1.f),.047f);
-    float outer=cardStroke(frame-.012f,.0075f,aa);
-    ink+=blue*(.47f*exp(-21.f*frame)+.14f*exp(-45.f*abs(frame-.065f)));
-
-    // A fine silver rail breaks into three tapered blades at each
-    // corner. Tangent joins and cuts are in local surface coordinates.
-    float2 d=float2(.537f,.906f)-q;
-    float rail=max(cardStroke(d.x,.0058f,aa)*smoothstep(.19f,.36f,d.y),
-                   cardStroke(d.y,.0058f,aa)*smoothstep(.12f,.26f,d.x));
-    float2 a=d-float2(.185f,.196f);
-    float top=max(max(-d.y,d.y-.82f*d.x),length(float2(a.x,a.y*.91f))-.211f);
-    float topCut=length((d-float2(.232f,.182f))*float2(.87f,1.f))-.176f;
-    top=max(max(top,-topCut),d.x-.244f);
-    float left=max(max(-d.x,1.58f*d.x-d.y),d.y-.34f);
-    left=max(left,-(length((d-float2(.167f,.33f))*float2(1.f,.61f))-.167f));
-    left=max(left,.105f+.82f*d.x-d.y);
-    float t=saturate((d.y-.025f)/.244f);
-    float spine=.159f*t+.018f*sin(3.14159265f*t);
-    float leaf=max(max(.025f-d.y,d.y-.269f),abs(d.x-spine)-.030f*sin(3.14159265f*t));
-    float corner=min(min(top,left),leaf);
-    float3 silver=mix(float3(.39f,.46f,.84f),float3(.76f,.88f,1),.2f+.68f*cold);
-    float3 white=mix(float3(.68f,.79f,1),pearl,.49f+.5f*cold);
-    float luster=1.f-.42f*smoothstep(.34f,1.f,p.y);
-    ink=mix(ink,silver*luster,1.f-smoothstep(-aa,aa,corner));
-    float edge=max(rail,cardStroke(corner,.005f,aa));
-    ink=mix(ink,white*luster,edge);
-    float crown=cardStar(float2(p.x,p.y+.816f),float2(.094f,.113f),.94f);
-    ink=mix(ink,mix(float3(.53f,.73f,1),pearl,.5f+.5f*sign(p.x)),1.f-smoothstep(-aa,aa,crown));
-    ink=mix(ink,pearl,cardStroke(crown,.004f,aa));
-
-    // One hollow elongated star, with a broad ice-blue bevel and a
-    // darker recessed centre. No second star inside the aperture.
-    float2 badge=float2(p.x,p.y+.085f);
-    badge.y*=badge.y>0.f?.86f:1.20f;
-    float hull=cardStar(badge,float2(.365f,.522f),1.06f);
-    float hole=cardStar(badge,float2(.188f,.287f),.57f);
-    float cut=max(hull,-hole);
-    float ridge=saturate(hole/max(.01f,hole-hull));
-    float facet=step(0.f,p.x*p.y);
-    float3 deep=mix(float3(.046f,.081f,.19f),float3(.18f,.25f,.49f),.25f+.55f*cold);
-    ink=mix(ink,deep,1.f-smoothstep(-aa,aa,hole));
-    float3 rim=mix(float3(.27f,.36f,.77f),float3(.63f,.78f,1),
-                   saturate(.13f+.60f*ridge+.15f*facet+.34f*shine-.31f*p.y));
-    rim=mix(rim,float3(.62f,.97f,1),.41f*shine+.22f*cold);
-    ink+=float3(.09f,.20f,.39f)*.43f*exp(-18.f*abs(hull));
-    ink=mix(ink,rim,1.f-smoothstep(-aa,aa,cut));
-    ink=mix(ink,white,.54f*cardStroke(hole,.003f,aa));
-    ink=mix(ink,pearl,cardStroke(hull,.0065f,aa));
-    ink=mix(ink,mix(white,pearl,.75f*shine),outer);
-    float spec=exp(-1400.f*sheen*sheen);
-    ink+=float3(.17f,.25f,.42f)*(shine*.17f+spec*(.07f+.88f*max(edge,outer)));
-    ink*=1.f-.095f*saturate(v.material.y);
-    return float4(saturate(ink),v.material.x);
+    // All three faces share the same enamel, foil, edges and lighting.
+    // The persistent deal layer selects only the centre, even on a rejoin.
+    constexpr sampler printSampler(coord::normalized,address::clamp_to_edge,filter::linear,mip_filter::linear,max_anisotropy(4));
+    float2 st=p*float2(1.f/1.22f,-.5f)+.5f;
+    float trim=prints.sample(printSampler,st,0u).r;
+    float stamp=prints.sample(printSampler,st,1u+v.motif).r;
+    float frame=-cardBox(q,float2(.61f,1.f),.044f);
+    float3 ink=mix(float3(.038,.092,.205),float3(.115,.232,.412),
+                   .17f+.28f*cold+.36f*saturate(length(p)));
+    ink+=float3(.018,.032,.062)*shine+blue*.27f*exp(-24.f*frame);
+    float3 trimColor=mix(float3(.22,.37,.60),float3(.64,.82,.98),saturate(.33f-.18f*p.y+.29f*cold+.19f*shine));
+    ink=mix(ink,trimColor,saturate(trim*1.22f));
+    ink+=float3(.23,.25,.23)*saturate((trim-.78f)*4.5f);
+    float3 metal=mix(float3(.14,.29,.57),float3(.61,.92,1),1.f-smoothstep(-.21f,.49f,p.y));
+    metal+=float3(.19,.09,.06)*smoothstep(.1f,.55f,-p.y)+float3(.056,.06,.07)*shine;
+    float facet=saturate(.5f+1.8f*q.x+.23f*cos(15.f*q.x+5.f*p.y)-.6f*p.y);
+    metal*=.82f+.18f*facet;
+    float bevel=saturate((stamp-.73f)*3.8f);
+    ink=mix(ink,metal,saturate(1.34f*stamp));
+    ink+=float3(.22,.20,.14)*bevel;
+    float outer=cardStroke(frame-.011f,.0065f,aa);
+    ink=mix(ink,mix(float3(.24,.46,.90),pearl,.16f+.36f*cold+.24f*shine),outer);
+    ink*=1.f-.070f*saturate(v.material.y);
+    return float4(.94f*saturate(ink),v.material.x);
 }
 
 float4 prismPaint(PrismVarying v) {
@@ -651,8 +618,8 @@ float4 prismPaint(PrismVarying v) {
     return float4(body,a);
 }
 
-fragment float4 stackFacet(PrismVarying v [[stage_in]]) {
-    float4 paint=(v.side==4u || v.side==5u) ? cardSpark(v):v.side>=2u ? cardPaint(v):prismPaint(v);
+fragment float4 stackFacet(PrismVarying v [[stage_in]], texture2d_array<float> prints [[texture(3)]]) {
+    float4 paint=(v.side==4u || v.side==5u) ? cardSpark(v):v.side>=2u ? cardPaint(v,prints):prismPaint(v);
     float3 body=paint.rgb;
     float a=paint.a;
     if(a<=.0001f)discard_fragment();

@@ -6,7 +6,7 @@ A standalone SwiftUI and Metal version of HardLight for macOS 14 or later. Built
 
 ## Use
 
-Version 1.3.0 opens in **Stack**. **Crystal**, **Snowflake**, **Spatial**, **Cards** and **Spin** use the paired iPhone's RGB and LiDAR stream. **Stack** and **Duo** use the selected RGB camera.
+Version 1.6.1 opens in **Stack**. **Crystal**, **Snowflake**, **Spatial**, **Cards** and **Spin** use the paired iPhone's RGB and LiDAR stream. **Stack** and **Duo** use the selected RGB camera.
 
 The preview runs without the camera. Choose **Start USB** for Crystal, Snowflake, Spatial, Cards or Spin. For the other two modes select a camera and choose **Start camera**. Allow video access if prompted. Switching between modes that use the same source resets the gesture and keeps capture running. Switching sources stops capture. Start the new source when ready. Press Space to reset the gesture at any time.
 
@@ -21,7 +21,7 @@ The snowflake stays centred above your fingertips as you move. Its rotation axis
 
 ### Cards · wired RGB and LiDAR
 
-Choose **Cards** beside **Spatial**. The preview opens with five navy card backs. They flip to the silver star face as the fan opens to eighteen cards. For live tracking, connect the iPhone as described below and select **Start USB**. Turn your palms away from the camera to reveal the interlaced rings and diamonds.
+Choose **Cards** beside **Spatial**. The preview opens with five navy card backs. They turn to reveal three silver emblems as the fan opens to eighteen cards. New cards cycle through a hollow diamond, a kite above curved wings and a spear above a swallowtail. Each card retains its emblem as the fan moves. For live tracking, connect the iPhone as described below and select **Start USB**. Turn your palms away from the camera to reveal the interlaced rings and diamonds.
 
 1. Show both palms and wrists. Spread your hands to fan out 3 to 18 cards. The first and last cards float the same distance from their respective palms in 3D, typically about 7 cm from palm to card centre. Both gaps narrow as you bring your hands together. New cards slide out from behind the right end card and reverse along the same path as you close the fan.
 2. Turn each wrist to change the tilt. Use the arrow keys to adjust the bend and the bracket keys to change the size. Press **D** for the overhead view or **O** to compare depth occlusion.
@@ -170,6 +170,10 @@ Each new feature series starts at patch zero. The original macOS build numbers s
 | 1.2.3 | Cards follow finger direction | — | 53 |
 | 1.2.4 | Cards ease back after hand occlusion | — | 54 |
 | 1.3.0 | Lab · Latency monitor and gesture replay | — | 55 |
+| 1.4.0 | Transfer · Retired | — | 56 |
+| 1.5.0 | Deck · Retired | — | 57 |
+| 1.6.0 | Cards · Three emblems in one silver frame | — | 58 |
+| 1.6.1 | Cards · Slightly darker fronts | — | 59 |
 
 ## Rebuild
 

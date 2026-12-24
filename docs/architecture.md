@@ -49,6 +49,8 @@ A hidden palm is an estimate. Hands crossing, fingers covering one another and e
 
 **Cards and Spatial.** [SpatialGesture.swift](../native/Spatial/SpatialGesture.swift) constructs a cubic Bézier curve from two palm contacts and their directions. [PalmBlend.swift](../native/Spatial/PalmBlend.swift) smooths rotation and control handles while [MotionLock.swift](../native/Spatial/MotionLock.swift) handles changes in motion. Sampling by distance along the curve keeps neighboring objects evenly spaced through bends. Cards reserves a gap at each palm, uses finger direction to orient the long edges and interpolates the intermediate rotations. Separating the bend from the end positions limits jitter amplification across a wide fan.
 
+**Card faces.** [Renderer.swift](../native/Renderer.swift) rasterizes the common frame and the three centre outlines into separate layers of a single-channel mipmapped texture. [Light.metal](../native/Light.metal) selects the centre from each card’s persistent deal layer modulo three. Rotating a card reveals the original interlaced back. All four masks are created at renderer startup.
+
 **Snowflake.** [SnowBody.swift](../native/Spatial/SnowBody.swift) estimates the body position. [SnowOrbit.swift](../native/Spatial/SnowOrbit.swift) uses it to locate a circular path. After the sweep transition, the chain grows along a fixed arc. A raised shoulder does not continuously reshape the orbit.
 
 **Crystal and Spin.** [CrystalDepth.swift](../native/Spatial/CrystalDepth.swift) handles contact between the fingers and the folding panels. [PalmSpin.swift](../native/Spatial/PalmSpin.swift) turns successive wrist twists into angular motion and lets the flake coast after the hand stops.

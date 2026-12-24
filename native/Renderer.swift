@@ -1,3 +1,4 @@
+import CoreGraphics
 import MetalKit
 import MetalPerformanceShaders
 import CoreVideo
@@ -326,9 +327,123 @@ final class Renderer {
     }
 }
 
+// One common frame and three centre stamps. Draw in the same 174 × 244
+// design grid, then sample the masks in card space through the full turn.
+private enum CardPrint {
+    static func make(_ device:MTLDevice)throws ->MTLTexture {
+        let width=732,height=1200
+        let desc=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.r8Unorm,width:width,height:height,mipmapped:true)
+        desc.textureType = .type2DArray
+        desc.arrayLength=4
+        desc.storageMode = .shared
+        desc.usage = .shaderRead
+        guard let texture=device.makeTexture(descriptor:desc),let queue=device.makeCommandQueue(),
+              let cmd=queue.makeCommandBuffer() else {throw NSError(domain:"HardLight.CardPrint",code:1)}
+        for layer in 0..<4 {
+            guard let c=CGContext(data:nil,width:width,height:height,bitsPerComponent:8,bytesPerRow:width,
+                                  space:CGColorSpaceCreateDeviceGray(),bitmapInfo:CGImageAlphaInfo.none.rawValue),
+                  let bytes=c.data else {throw NSError(domain:"HardLight.CardPrint",code:1)}
+            c.translateBy(x:CGFloat(width)/2,y:CGFloat(height)/2)
+            c.scaleBy(x:CGFloat(width)/174,y:CGFloat(height)/244)
+            c.setLineJoin(.round)
+            func start(_ x:CGFloat,_ y:CGFloat) {c.move(to:CGPoint(x:x,y:y))}
+            func line(_ x:CGFloat,_ y:CGFloat) {c.addLine(to:CGPoint(x:x,y:y))}
+            func curve(_ x:CGFloat,_ y:CGFloat,_ a:CGFloat,_ b:CGFloat,_ u:CGFloat,_ v:CGFloat) {
+                c.addCurve(to:CGPoint(x:u,y:v),control1:CGPoint(x:x,y:y),control2:CGPoint(x:a,y:b))
+            }
+            func finish(_ value:CGFloat=0.78,_ edge:CGFloat=1.1) {
+                c.closePath()
+                c.setFillColor(gray:value,alpha:1)
+                c.setStrokeColor(gray:1,alpha:1)
+                c.setLineWidth(edge)
+                c.drawPath(using:.eoFillStroke)
+            }
+            if layer==0 {
+                for y:CGFloat in [-1,1] {
+                    c.saveGState()
+                    c.scaleBy(x:1,y:y)
+                    start(0,-117);curve(3,-111,6,-108,12,-106)
+                    curve(5,-102,3,-97,0,-88)
+                    curve(-3,-97,-5,-102,-12,-106)
+                    curve(-6,-108,-3,-111,0,-117);finish(0.91)
+                    for x:CGFloat in [-1,1] {
+                        c.saveGState()
+                        c.scaleBy(x:x,y:1)
+                        // Horizontal rail, two swept fins, and the vertical rail.
+                        start(5,-117);line(80,-117)
+                        curve(74,-108,67,-101,54,-97)
+                        curve(64,-112,56,-114,34,-114)
+                        line(8,-114);finish(0.73,0.8)
+                        start(81,-110);curve(72,-99,61,-96,55,-91)
+                        curve(50,-87,50,-78,52,-66)
+                        curve(58,-80,72,-80,81,-102);finish(0.76)
+                        c.restoreGState()
+                    }
+                    c.restoreGState()
+                }
+                for x:CGFloat in [-1,1] {
+                    c.saveGState()
+                    c.scaleBy(x:x,y:1)
+                    start(81,-91);line(81,91)
+                    curve(78,84,72,77,68,74)
+                    curve(75,70,77,65,77,49)
+                    line(77,-49);curve(77,-65,75,-70,68,-74)
+                    curve(72,-77,78,-84,81,-91);finish(0.75,0.8)
+                    c.restoreGState()
+                }
+            } else {
+                c.scaleBy(x:1.10,y:1)
+                switch layer {
+                case 1:
+                    // A hollow lozenge with concave shoulders and a long point.
+                    start(0,-71);curve(10,-46,18,-15,46,-17)
+                    curve(28,5,13,1,0,70);curve(-13,1,-28,5,-46,-17)
+                    curve(-18,-15,-10,-46,0,-71);c.closePath()
+                    start(0,-44);curve(5,-29,10,-18,22,-10)
+                    curve(10,-1,5,8,0,33);curve(-5,8,-10,-1,-22,-10)
+                    curve(-10,-18,-5,-29,0,-44);finish(0.72,1.45)
+                case 2:
+                    // A floating kite between two upward curling horns.
+                    start(0,-71);curve(4,-55,6,-40,14,-31)
+                    curve(6,-26,4,-19,0,-9);curve(-4,-19,-6,-26,-14,-31)
+                    curve(-6,-40,-4,-55,0,-71);finish(0.87,0.8)
+                    start(0,70);curve(8,31,16,4,49,-8)
+                    curve(32,-8,25,-12,20,-24)
+                    curve(18,-19,18,-12,21,-6)
+                    curve(11,3,4,16,0,27)
+                    curve(-4,16,-11,3,-21,-6)
+                    curve(-18,-12,-18,-19,-20,-24)
+                    curve(-25,-12,-32,-8,-49,-8)
+                    curve(-16,4,-8,31,0,70);finish(0.81,1)
+                default:
+                    // A straight spear over a broad, notched swallowtail.
+                    start(0,-72);curve(3,-49,5,-31,12,-19)
+                    curve(6,-17,3,-13,0,-7)
+                    curve(-3,-13,-6,-17,-12,-19)
+                    curve(-5,-31,-3,-49,0,-72);finish(0.89,0.8)
+                    start(0,70);curve(5,30,16,11,45,4)
+                    curve(35,1,27,-4,20,-10);curve(9,-7,4,0,0,10)
+                    curve(-4,0,-9,-7,-20,-10);curve(-27,-4,-35,1,-45,4)
+                    curve(-16,11,-5,30,0,70);finish(0.81,1)
+                }
+            }
+            texture.replace(region:MTLRegionMake2D(0,0,width,height),mipmapLevel:0,slice:layer,
+                            withBytes:bytes,bytesPerRow:width,bytesPerImage:width*height)
+        }
+        guard let blit=cmd.makeBlitCommandEncoder() else {throw NSError(domain:"HardLight.CardPrint",code:1)}
+        blit.generateMipmaps(for:texture)
+        blit.endEncoding()
+        cmd.commit()
+        cmd.waitUntilCompleted()
+        if let error=cmd.error {throw error}
+        return texture
+    }
+}
+
 // The solid stack gets its own multisampled depth pass. Other modes
 // and small debris still render directly to the drawable.
 private final class StackPass {
+    private let prints:MTLTexture
     private let mesh,cardMesh,glints,composite:MTLRenderPipelineState
     private let depth,readDepth:MTLDepthStencilState
     private let downsample:MPSImageBilinearScale
@@ -364,6 +479,7 @@ private final class StackPass {
 
     init(_ device:MTLDevice,_ lib:MTLLibrary,_ base:MTLRenderPipelineDescriptor)throws {
         self.device=device
+        prints=try CardPrint.make(device)
         downsample=MPSImageBilinearScale(device:device)
         let descriptor=MTLRenderPipelineDescriptor()
         descriptor.vertexFunction=lib.makeFunction(name:"stackVertex")
@@ -414,6 +530,7 @@ private final class StackPass {
         enc.setRenderPipelineState(cards ? cardMesh:mesh)
         enc.setDepthStencilState(depth)
         realDepth?.bind(enc,size)
+        enc.setFragmentTexture(prints,index:3)
         var dims=size
         enc.setVertexBytes(&dims,length:16,index:0)
         // Up to 41 instances fit in one Metal inline parameter block.

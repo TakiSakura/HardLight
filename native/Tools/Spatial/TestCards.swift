@@ -359,6 +359,43 @@ func testCards(_ hands:[Hand],_ k:MetricK,
     face(0)
     face(.pi)
 
+    // Fix pose and light phase. Sample the foil inside the corners so
+    // independently animated glints cannot affect the comparison.
+    func printRegions(_ layer:Int,_ tilt:Float)->(centre:[UInt8],trim:[UInt8]) {
+        var card=preview.ice[2]
+        card.pose=SIMD4<Float>(Float(width)/2,Float(height)/2,180,-Float.pi/2)
+        card.surface.lowHalf=V(1,0)
+        card.surface.z=0.001
+        card.orbit = .zero
+        card.style.z=tilt
+        card.handoff.y=Float(layer)
+        let pixels=render(Scene(video:image,faces:[],ice:[card]))
+        var centre=[UInt8](),trim=[UInt8]()
+        for y in -166...166 {for x in -72...72 {
+            let g=pixels[4*((height/2+y)*width+width/2+x)+1]
+            if abs(y)<111 {centre.append(g)}
+            if abs(y)>125 && abs(x)<30 {trim.append(g)}
+        }}
+        return (centre,trim)
+    }
+    let fronts=(0...3).map{printRegions($0,.pi)}
+    let back=printRegions(0,0)
+    func difference(_ a:[UInt8],_ b:[UInt8])->Int {
+        zip(a,b).filter{abs(Int($0)-Int($1))>10}.count
+    }
+    for i in 0...2 {
+        let a=fronts[i],b=fronts[(i+1)%3]
+        precondition(zip(a.centre,b.centre).filter{abs(Int($0)-Int($1))>35}.count>600)
+        let reverse=printRegions(i,0)
+        print("Motif",i,"differences in pixels: centre, trim, reverse, repeat",
+              difference(a.centre,b.centre),difference(a.trim,b.trim),difference(reverse.centre,back.centre),
+              difference(fronts[0].centre,fronts[3].centre))
+        precondition(a.trim.contains{$0>100} && difference(a.trim,b.trim)<10)
+        precondition(difference(reverse.centre,back.centre)<20)
+    }
+    precondition(difference(fronts[0].centre,fronts[3].centre)<20)
+    print("PASS Cards three distinct centre emblems, shared trim, common reverse and stable cycle")
+
     // Inspect every frame including the first mixed frame, when intact
     // cards can still coexist with fragments and the impact flash.
     var fist=hands[1]
