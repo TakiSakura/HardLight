@@ -45,18 +45,54 @@ struct Hand {
 struct Crop {
     let center, right, down: V
     let size: Float
-    init?(_ pts:[V],_ axis:V) {
+    init?(_ pts:[V],_ axis:V,shift:V = .zero,scale:Float=1) {
         guard pts.count>=5,length(axis)>3 else { return nil }
         let d = -normalize(axis), r=V(d.y,-d.x)
         let x=pts.map{dot($0,r)},y=pts.map{dot($0,d)}
         let w=x.max()!-x.min()!,h=y.max()!-y.min()!
-        size=max(w,h)*1.62
+        size=max(w,h)*1.62*scale
         guard size>30 && size.isFinite else {return nil}
-        center=r*((x.max()!+x.min()!)*0.5)+d*((y.max()!+y.min()!)*0.5-h*0.035)
+        center=r*((x.max()!+x.min()!)*0.5)+d*((y.max()!+y.min()!)*0.5-h*0.035)+shift
         right=r;down=d
     }
     func point(_ x:Float,_ y:Float)->V {
         center+(right*(x-112)+down*(y-112))*(size/224)
+    }
+}
+
+// Use measured motion to place the next crop, never to synthesize a hand.
+// Retain a lost region only long enough to span an occasional blurred frame.
+struct SweepRegion {
+    let hand:Hand
+    let time:Double
+    private(set) var velocity=V.zero
+    var missed=false
+
+    init(_ sample:Hand,_ t:Double,from old:SweepRegion?=nil) {
+        hand=sample;time=t
+        guard let old else {return}
+        let dt=Float(t-old.time)
+        guard dt>0,dt<=0.090 else {return}
+        let delta=sample.palm-old.hand.palm
+        let raw=delta/max(0.012,dt)
+        let limit=36*min(sample.width,old.hand.width)
+        let bounded=raw*min(1,limit/max(1,length(raw)))
+        let gain:Float=dot(old.velocity,bounded)<0 ? 0.90:0.68
+        velocity=mix(old.velocity,bounded,gain)
+    }
+
+    func shift(at t:Double)->V {
+        let dt=Float(min(0.050,max(0,t-time)))
+        let v=velocity*dt
+        let fraction=length(v)/hand.width
+        guard fraction>0.035 else {return .zero}
+        let gain=clip((fraction-0.035)/0.14)*0.75
+        return v*min(gain,1.15/fraction)
+    }
+    func crop(at t:Double)->Crop? {
+        let offset=shift(at:t)
+        let extra:Float=missed ? 0.08:0
+        return Crop(hand.p,hand.p[9]-hand.wrist,shift:offset,scale:1+extra)
     }
 }
 
@@ -66,7 +102,12 @@ final class Tracker {
     let model: MLModel
     let context: CIContext
     let tile=buffer(224,224)
-    var previous=[Hand]()
+    private var regions=[SweepRegion]()
+    private var measured=[Hand]()
+    var previous:[Hand] {
+        get {measured}
+        set {measured=newValue;regions=[]}
+    }
     var count=0
     let request=VNDetectHumanHandPoseRequest()
     init(device:MTLDevice,url:URL) throws {
@@ -95,15 +136,51 @@ final class Tracker {
         let hand=Hand(p:p,z:z)
         return hand.width > crop.size*0.063 ? hand:nil
     }
-    func track(_ frame:CVPixelBuffer) throws -> [Hand] {
+    func track(_ frame:CVPixelBuffer,duoTime:Double?=nil) throws -> [Hand] {
         let image=CIImage(cvPixelBuffer:frame).oriented(.upMirrored)
         count += 1
         var found=[Hand]()
-        func add(_ crop:Crop?) throws {
-            guard let crop, let hand=try infer(image,crop) else {return}
-            if !found.contains(where:{distance($0.wrist,hand.wrist)<min($0.width,hand.width)*0.62}) { found.append(hand) }
+        let time=duoTime.flatMap{$0.isFinite ? $0:nil}
+        var updated=[SweepRegion]()
+        var coast=[SweepRegion]()
+        func distinct(_ hand:Hand,_ old:Hand)->Bool {
+            let w=min(hand.width,old.width)
+            if distance(hand.wrist,old.wrist)<w*0.62 {return false}
+            return time==nil || distance(hand.palm,old.palm)>max(w*0.52,0.30*max(hand.width,old.width))
         }
-        for h in previous {try add(Crop(h.p,h.p[9]-h.wrist))}
+        func add(_ crop:Crop?,from old:SweepRegion?=nil) throws {
+            guard let crop,let hand=try infer(image,crop),
+                  found.allSatisfy({distinct(hand,$0)}) else {return}
+            if let time {
+                if let old {
+                    let scale=hand.width/old.hand.width
+                    let center=old.hand.palm+old.shift(at:time)
+                    guard (0.48...2.05).contains(scale),
+                          distance(hand.palm,center)<old.hand.width*1.7 else {return}
+                }
+                updated.append(SweepRegion(hand,time,from:old))
+            }
+            found.append(hand)
+        }
+        if let time,!regions.isEmpty {
+            for var region in regions where time>region.time && time-region.time<=0.090 {
+                let n=found.count
+                try add(region.crop(at:time),from:region)
+                // Try the original crop only on a fast miss. Normal frames
+                // continue to require just one prediction per visible palm.
+                if found.count==n && !region.missed &&
+                    length(region.shift(at:time))>region.hand.width*0.15 {
+                    let h=region.hand
+                    try add(Crop(h.p,h.p[9]-h.wrist),from:region)
+                }
+                if found.count==n {
+                    region.missed=true
+                    coast.append(region)
+                }
+            }
+        } else {
+            for h in measured {try add(Crop(h.p,h.p[9]-h.wrist))}
+        }
         if found.isEmpty || (found.count<2 && count%3==0) {
             let handler=VNImageRequestHandler(cvPixelBuffer:frame,orientation:.upMirrored)
             try handler.perform([request])
@@ -117,7 +194,12 @@ final class Tracker {
                 try add(Crop(pts,point(middle)-point(wrist)))
             }
         }
-        previous=found
+        // Prefer fresh detections to coasting crops on the next frame.
+        for region in coast where updated.count<2 && found.allSatisfy({distinct(region.hand,$0)}) {
+            updated.append(region)
+        }
+        regions=updated
+        measured=found
         return found
     }
 }

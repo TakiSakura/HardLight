@@ -69,7 +69,246 @@ private func hand(_ x:Float,_ y:Float,_ pose:Pose,_ size:Float=100)->Hand {
         print("PASS: steady draw and chain, fast reversal and reacquisition",fps,size,"peak draw error",worst)
     }
 
+    private static func checkDuo(_ fps:Int) {
+        var g=Gesture(mode:.duo),n=0
+        func tick(_ input:[Hand],_ seconds:Double) {
+            for _ in 0..<max(1,Int(seconds*Double(fps))) {
+                n+=1
+                g.update(n%2==0 ? Array(input.reversed()):input,Double(n)/Double(fps))
+            }
+        }
+        tick([hand(450,400,.pinch),hand(510,400,.pinch)],0.25)
+        tick([hand(480,180,.pinch),hand(480,620,.pinch)],0.4)
+        precondition(g.snow.phase == .bloom)
+        tick([hand(480,400,.open)],0.25)
+        precondition(g.snow.phase == .bloom)
+        tick([hand(480,400,.open),hand(600,400,.open)],0.5)
+        precondition(g.snow.phase == .sweep)
+        tick([hand(310,480,.open),hand(1400,300,.open)],0.55)
+        let row=g.snow.art.ice
+        precondition(g.snow.phase == .chain && row.count>3)
+        func tip(_ f:SnowSprite)->V {f.center+f.radius*V(cos(f.pose.w),sin(f.pose.w))}
+        precondition(distance(row[0].center,V(310,480))<0.15 && distance(tip(row.last!),V(1400,300))<0.15)
+        tick([hand(410,410,.open),hand(1500,230,.open)],0.55)
+        for (a,b) in zip(row,g.snow.art.ice) {
+            precondition(distance(a.center+V(100,-70),b.center)<0.2 && abs(a.radius-b.radius)<0.2)
+        }
+        tick([hand(410,410,.fist),hand(1500,230,.open)],0.25)
+        precondition(g.snow.phase == .chain)
+        tick([hand(410,410,.open),hand(1500,230,.open)],0.25)
+        tick([hand(430,410,.open)],0.1)
+        precondition(distance(g.snow.art.ice[0].center,V(430,410))<0.2)
+        tick([hand(1500,230,.fist)],0.15)
+        precondition(g.snow.phase == .chain && distance(g.snow.art.ice[0].center,V(430,410))<0.2)
+        tick([hand(430,410,.open),hand(535,410,.open)],0.3)
+        precondition(g.snow.art.ice.count==1)
+        tick([hand(430,410,.open),hand(1520,410,.open)],0.4)
+        tick([hand(430,410,.open),hand(1520,410,.fist)],0.19)
+        precondition(g.snow.phase == .burst)
+        tick([],1.7)
+        precondition(g.snow.phase == .pinch)
+        print("PASS: Duo pickup, two-hand translation, temporary loss, retraction and right fist at",fps,"Hz")
+    }
+
+    private static func checkDuoTurn(_ fps:Int) {
+        let seed=SnowSprite(V(340,340),120,-Float.pi/2)
+        var rig=DuoRig(seed,V(1280,720),0,bodyX:640)
+        var angle=seed.pose.w
+        for i in 0...2*fps {
+            let seconds=Double(i)/Double(fps)
+            let t=Float(seconds)
+            let span=65+915*smooth((t-0.12)/0.87)-965*smooth((t-1.12)/0.68)
+            let left=seed.center+V(-122,44)*smooth(t/0.7)
+            let right=left+V(span,span*0.28*sin(4*t))
+            let art=rig.pose(left,right,seconds,60)
+            let first=art.ice[0]
+            let rotation=(first.pose.w-angle).remainder(dividingBy:Float.pi/3)
+            precondition(abs(rotation)<12/Float(fps),"Pickup or retraction turned too quickly")
+            angle=first.pose.w
+            if i==0 {precondition(first.radius==seed.radius && first.center==seed.center)}
+            if t>=0.32 {precondition(abs(first.radius-rig.arc.radius)<0.01)}
+            var tip=first.center+first.radius*V(cos(angle),sin(angle))
+            for flake in art.ice.dropFirst() {
+                let spoke=flake.radius*V(cos(flake.pose.w),sin(flake.pose.w))
+                precondition(distance(tip,flake.center-spoke)<0.01)
+                tip=flake.center+spoke
+            }
+            if i==fps {
+                precondition(art.ice.last!.handoff.w==1)
+                precondition(distance(art.thread.last?.ab.highHalf ?? tip,right)<1.5)
+            }
+            if i==2*fps {precondition(art.ice.count==1)}
+        }
+        print("PASS: Duo handoff, turn continuity and complete growth at",fps,"Hz")
+    }
+
+    private static func checkPalmBridge(_ fps:Int) {
+        let dt=1/Double(fps),v=Float(600)
+        var palms=DuoPalms()
+        var t=0.0
+        func sample(_ x:Float,_ y:Float?)->V {
+            t+=dt
+            let left=hand(x,400,.open,60)
+            let pair=y.flatMap{DuoPair([left,hand($0,400,.open,60)])}
+            let (a,b)=palms.sample(pair,single:pair==nil ? left:nil,time:t,frame:nil)
+            precondition(abs(a.x-x)<0.05)
+            return b
+        }
+        var end=V.zero
+        for i in 0...fps/5 {
+            end=sample(350,650+v*Float(i)*Float(dt))
+        }
+        let last=end
+        end=sample(344,nil)
+        precondition(abs(end.x-last.x-v*Float(dt))<0.5)
+        for _ in 0..<fps/4 {end=sample(337,nil)}
+        precondition(end.x-last.x<65 && end.x-last.x>30)
+        // Simulate a long occlusion. A distant re-detection should not
+        // teleport the chain, even after the visual bridge has stopped.
+        t+=0.13
+        let target=end.x+360
+        var peak:Float=0
+        for _ in 0..<fps/3 {
+            let next=sample(337,target)
+            precondition(next.x>=end.x-0.01 && next.x<=target+0.01)
+            peak=max(peak,next.x-end.x)
+            end=next
+        }
+        precondition(peak<3900*Float(dt) && abs(end.x-target)<0.01)
+        print("PASS: Duo independent palm motion and bounded recovery at",fps,"Hz")
+    }
+
+    private static func checkWidePull() {
+        // A diagonal stretch with the right palm well above the left.
+        for width:Float in [1280,1920,3840] {
+            let k=width/2404
+            let left=V(288,930)*k,delta=V(1670,-710)*k
+            let arc=DuoArc(222*k,V(width,width*9/16),origin:left,bodyX:1000*k)
+            let ordinary=arc.row(left,delta*0.90),wide=arc.row(left,delta)
+            precondition(arc.projectedTips.count==5 && wide.ice.count==7)
+            precondition(ordinary.ice.count>=6 && ordinary.ice[4].handoff.w==1)
+            precondition(ordinary.ice[5].handoff.w<1)
+            precondition(wide.ice.dropFirst().allSatisfy{$0.handoff.w==1})
+            precondition(wide.ice[4].radius>wide.ice[5].radius && wide.ice[5].radius>wide.ice[6].radius)
+            for i in 0..<5 {
+                precondition(abs(ordinary.ice[i].radius-wide.ice[i].radius)<0.01)
+            }
+            let thread=wide.thread.last!.ab
+            precondition(distance(thread.lowHalf,thread.highHalf)<0.035*width)
+            precondition(distance(thread.highHalf,left+delta)<0.01)
+            let back=arc.row(left,delta*0.78)
+            precondition(back.ice.count==5)
+        }
+        print("PASS: Duo wide pulls add two complete crystals and retract at three resolutions")
+    }
+
+    private static func checkRigidArc() {
+        let left=V(270,400),arc=DuoArc(170,V(1920,1080))
+        var sizes=[Int:Float]()
+        for angle:Float in [-0.65,0,0.42,0.92] {
+            var previousLength:Float=0
+            for d in stride(from:arc.radius+1,to:1600,by:3.5) {
+                let delta=V(cos(angle),sin(angle))*d
+                let art=arc.row(left,delta)
+                let payout=art.ice.dropFirst().reduce(arc.radius){$0+2*$1.radius}
+                precondition(payout>=previousLength-0.01,"A steady pull must not retract a flake")
+                previousLength=payout
+                var tip=left
+                for (i,f) in art.ice.enumerated() {
+                    let spoke=V(cos(f.pose.w),sin(f.pose.w))*f.radius
+                    precondition(f.style.z==1 && f.surface.w==0)
+                    if i>0 {precondition(distance(tip,f.center-spoke)<0.01)}
+                    if f.style.x==1 {
+                        if let r=sizes[i] {precondition(abs(f.radius-r)<0.02)}
+                        sizes[i]=f.radius
+                    }
+                    tip=f.center+spoke
+                }
+                if let beam=art.thread.last {
+                    precondition(distance(tip,beam.ab.lowHalf)<0.01)
+                    tip=beam.ab.highHalf
+                }
+                precondition(distance(tip,left+delta)<0.01)
+                precondition(distance(art.shatter(0.01).ice.last!.center,tip)<0.01)
+            }
+        }
+        let full=arc.row(left,V(1650,0))
+        precondition(full.ice.count==arc.links+1 && full.ice.dropFirst().allSatisfy{$0.handoff.w==1})
+        // The 0.5.21 orbit still sets the projected rest diameters.
+        // Live joint angles now respond to gravity and tension.
+        let screen=V(1920,1080),span=screen.x*DuoArc.spanFraction
+        let anchor=V((screen.x-span)*0.5,320)
+        var peaks=[Float]()
+        for pivot:Float in [0.36,0.50,0.64] {
+            let torso=anchor.x+span*pivot
+            let orbit=DuoArc(170,screen,origin:anchor,bodyX:torso)
+            let chain=orbit.row(anchor,V(span+80,0)).ice.prefix(orbit.projectedTips.count)
+            let largest=chain.map{$0.radius}.max()!
+            precondition(largest>1.3*max(chain.first!.radius,chain.last!.radius))
+            var nearest=anchor
+            var previous=anchor
+            for (i,flake) in chain.enumerated() {
+                let pt=anchor+orbit.projectedTips[i]
+                precondition(abs(distance(previous,pt)-flake.radius*(i==0 ? 1:2))<0.01)
+                previous=pt
+                let local=(pt.x-anchor.x)/span-pivot
+                let side=local<0 ? pivot:1-pivot
+                let ratio=abs(local)/side
+                // Invert the projected X coordinate independently.
+                var lo:Float=0,hi:Float=1
+                for _ in 0..<20 {
+                    let u=(lo+hi)*0.5
+                    if u*1.405/(1+0.405*u*u)<ratio {lo=u} else {hi=u}
+                }
+                let y=anchor.y+span*0.165*(1-ratio*(lo+hi)*0.5)
+                precondition(abs(pt.y-y)<0.01)
+                if pt.y>nearest.y {nearest=pt}
+            }
+            precondition(nearest.y-anchor.y>span*0.15 && abs(nearest.x-torso)<span*0.14)
+            peaks.append(nearest.x)
+        }
+        precondition(peaks[0]<peaks[1] && peaks[1]<peaks[2])
+        print("PASS: Duo keeps 0.5.21 projected diameters at three torso positions")
+        func sag(_ delta:V)->(drop:Float,low:Float) {
+            let chain=arc.row(.zero,delta)
+            var lowest=V.zero,drop:Float=0
+            var previous:SnowSprite?
+            for flake in chain.ice {
+                let tip=flake.center+V(cos(flake.pose.w),sin(flake.pose.w))*flake.radius
+                if tip.y>lowest.y {lowest=tip}
+                drop=max(drop,tip.y-tip.x*delta.y/delta.x)
+                if let prev=previous {
+                    let load=(prev.radius*(prev.style.w==0 ? 0.5:1)+flake.radius)*arc.load(length(delta))/length(delta)
+                    precondition(abs(tan(prev.pose.w)-tan(flake.pose.w)-load)<0.001)
+                }
+                previous=flake
+            }
+            return (drop/delta.x,lowest.x/delta.x)
+        }
+        let loose=sag(V(700,0)),tight=sag(V(span,0))
+        let raised=sag(V(990,-310)),lowered=sag(V(990,310))
+        precondition(loose.drop>tight.drop+0.035)
+        precondition(raised.low<0.46 && lowered.low>0.54)
+        print("PASS: gravity and tension. Sag ratios",loose.drop,tight.drop,"low points",raised.low,lowered.low)
+        for dy:Float in [-1550,-1250,-950,950,1250,1550] {
+            let nearVertical=arc.row(left,V(1,dy))
+            let tail=nearVertical.ice.last!
+            let end=tail.center+tail.radius*V(cos(tail.pose.w),sin(tail.pose.w))
+            if abs(dy)>span*1.3 {
+                let beam=nearVertical.thread.last!
+                precondition(distance(beam.ab.lowHalf,end)<0.01)
+                precondition(distance(beam.ab.highHalf,left+V(1,dy))<0.01)
+            } else {
+                precondition(nearVertical.thread.isEmpty && distance(end,left+V(1,dy))<0.01)
+            }
+        }
+        print("PASS: Duo constant radii, coincident joints and right-to-left shatter origin")
+    }
+
     static func main() throws {
+        checkRigidArc()
+        checkWidePull()
+        for fps in [30,60,120] {checkDuo(fps);checkPalmBridge(fps);checkDuoTurn(fps)}
         for fps in [30,60,120] {
             for size:Float in [50,100] {checkSteadiness(fps,size)}
         }
@@ -507,6 +746,15 @@ private func hand(_ x:Float,_ y:Float,_ pose:Pose,_ size:Float=100)->Hand {
                 return pixels
             }
             if sign<0 {
+                // Compare every completed link in a tilted Duo chain to
+                // the flat, symmetric Draw crystal at its own scale and roll.
+                let duo=DuoArc(155,V(1920,1080)).row(V(140,350),V(1610,265))
+                precondition(duo.ice.count>=4 && duo.ice.last!.handoff.w==1)
+                for flake in duo.ice.dropFirst() {
+                    let reference=SnowArt.bloom(flake.center,flake.radius,flake.pose.w,1)
+                    precondition(readback(SnowArt(ice:[flake]))==readback(reference))
+                }
+                print("PASS: every completed Duo link matches the symmetric Draw crystal pixel for pixel")
                 // Sample the inner and outer facets away from the bright
                 // spine at a fixed radius to isolate the growth shader.
                 func light(_ progress:Float)->(inner:Int,outer:Int) {

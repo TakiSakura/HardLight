@@ -2,7 +2,12 @@ import Foundation
 import CoreVideo
 import simd
 
-enum Mode:String,CaseIterable {case crystal="Crystal",snow="Snowflake"}
+enum Mode:String,CaseIterable {case crystal="Crystal",snow="Snowflake",duo="Duo",stack="Stack",spatial="Spatial",cards="Cards",spin="Spin"
+    var isSpatialPair:Bool {self == .spatial || self == .cards}
+    var usesLiDAR:Bool {isSpatialPair || self == .crystal || self == .snow || self == .spin}
+    var isPairSnow:Bool {self == .duo || self == .stack}
+    var isSnow:Bool {self != .crystal}
+}
 enum SnowPhase:Int,CaseIterable {
     case pinch,draw,bloom,sweep,chain,burst
     var title:String {["Pinch","Draw","Bloom","Sweep","Chain","Shatter"][rawValue]}
@@ -26,6 +31,15 @@ struct SnowSprite {
         pose=SIMD4(lowHalf:center,highHalf:V(r,angle))
         style=SIMD4(growth,opacity,tilt,kind)
     }
+    // Both chain modes use the 0.5.21 growth schedule.
+    mutating func openLink(_ travel:Float,next:Float) {
+        style.x=travel>0.99999 ? 1:travel
+        let axis=SnowArt.opening(style.x)
+        let start=SnowTrail.sideStart
+        let u=clip((style.x+next-start)/(2-start))
+        let sides:Float=next>0.99999 ? 1:u*(0.72+0.28*u)
+        handoff=SIMD4(axis.fade,axis.growth,0,sides)
+    }
     var center:V {pose.lowHalf}
     var radius:Float {pose.z}
     var screenRadius:Float {
@@ -34,7 +48,7 @@ struct SnowSprite {
     }
 }
 
-private func smooth(_ x:Float)->Float {let t=clip(x);return t*t*(3-2*t)}
+func smooth(_ x:Float)->Float {let t=clip(x);return t*t*(3-2*t)}
 private func angleOf(_ v:V)->Float {atan2(v.y,v.x)}
 struct SnowArt {
     var thread=[Face]()
@@ -64,7 +78,7 @@ struct SnowArt {
         }
         return art
     }
-    func shatter(_ t:Float)->SnowArt {
+    func shatter(_ t:Float,fragmentsOnly:Bool=false)->SnowArt {
         guard t>=0,t<1.55,let head=ice.last else {return SnowArt()}
         var out=SnowArt()
         out.ice.reserveCapacity(180)
@@ -75,25 +89,34 @@ struct SnowArt {
         }
         // A partly drawn link can have its geometric center beyond the palm.
         // Keep the flash and debris on the visible part of the chain.
-        let front=SnowSurface(ice[0])
-        let impact=head.style.x<1 ? front.screen(head.surface.z-1+2*head.style.x):head.center
+        let rigid=ice[0].surface.w==0
+        let front=rigid ? nil:SnowSurface(ice[0])
+        let impact:V
+        if head.isPlate {
+            impact=head.center
+        } else if let front {
+            impact=head.style.x<1 ? front.screen(head.surface.z-1+2*head.style.x):head.center
+        } else {
+            impact=thread.last?.ab.highHalf ?? head.center+V(cos(head.pose.w),sin(head.pose.w))*head.radius
+        }
         let radius=max(head.screenRadius,10)
         for (i,flake) in ice.enumerated() {
             let fraction=flake.style.x
-            let fragmentRadius=max(flake.screenRadius*fraction,1)
-            let center=fraction<1 ? front.screen(flake.surface.z-1+fraction):flake.center
-            let delay=Float(ice.count-1-i)*0.018
+            let fragmentRadius=max(flake.screenRadius*(rigid ? 1:fraction),1)
+            let center=fraction<1 ? front?.screen(flake.surface.z-1+fraction) ?? flake.center:flake.center
+            let delay=Float(ice.count-1-i)*(head.isPlate ? min(0.018,0.24/Float(ice.count)):0.018)
             let age=t-delay
             let intact=1-smooth(age/0.075)
-            if intact>0 {
+            if intact>0 && !fragmentsOnly {
                 var copy=flake;copy.style.y*=intact;out.ice.append(copy)
             }
             // Stable seeds keep paths continuous at any camera frame rate.
-            let count=Int(Float(12+102/ice.count)*fraction)
+            let density=head.isPlate ? 5+88/ice.count:12+102/ice.count
+            let count=Int(Float(density)*fraction)
             for j in 0..<count {
                 let a=random()*2*Float.pi
                 let ray=V(cos(a),sin(a))
-                let start=center+ray*fragmentRadius*(0.12+random()*0.76)
+                let start=center+ray*fragmentRadius*(0.12+random()*0.76)*(head.isPlate ? fraction:1)
                 let speed=0.85+random()*4.15
                 let size=0.073+0.212*random()*random()
                 let spin=random()*8-4,depth=random()*1.1-0.48
@@ -106,20 +129,25 @@ struct SnowArt {
                 let p=start+(ray*speed*travel+gravity)*fragmentRadius*scale
                 let alpha=smooth(age/0.05)*smooth((life-age)/0.43)
                 let tilt=0.42+0.58*abs(cos(phase+age*spin))
-                out.ice.append(SnowSprite(p,fragmentRadius*size*scale,a+age*spin,1,alpha,tilt,j%8==0 ? 2:0))
+                let shard=head.isCard || (head.isPlate ? j%6 != 0:j%8==0)
+                var chip=SnowSprite(p,fragmentRadius*size*scale,a+age*spin,1,alpha,tilt,shard ? 2:0)
+                if head.isPlate && !head.isCard && head.orbit.w>=0 {chip.orbit.w=1}
+                out.ice.append(chip)
             }
         }
         if t<0.42 {
-            out.ice.append(SnowSprite(impact,radius*(1.6+2.5*t),0,1,exp(-6*t)*smooth((0.42-t)/0.14),1,1))
+            var flash=SnowSprite(impact,radius*(1.6+2.5*t),0,1,exp(-6*t)*smooth((0.42-t)/0.14),1,1)
+            if head.isPlate && !head.isCard && head.orbit.w>=0 {flash.orbit.w=1}
+            out.ice.append(flash)
         }
         return out
     }
 
     // Use exactly the same distance mapping as a live palm. Demonstrate
     // unwinding past the pickup gate and extending again without a reset.
-    static func preview(_ time:Double)->SnowArt {
+    static func preview(_ time:Double,root:V=V(1090,276))->SnowArt {
         let t=Float(time.truncatingRemainder(dividingBy:7.2))
-        let root=V(1090,276),r:Float=148
+        let r:Float=148
         if t<1.7 {
             let span=0.64*smooth(t/0.72)-0.16*smooth((t-0.83)/0.24)+0.52*smooth((t-1.07)/0.48)
             let ray=V(0,-r*span)
@@ -195,6 +223,10 @@ struct SnowSurface {
     // Project a column of the strip. Continue along the end tangents for
     // overhanging tips so the mesh never folds back through itself.
     func column(_ s:Float)->SIMD3<Float> {
+        Self.project(s,length:length,orbit:orbit,slope:slope)
+    }
+    // Shared by the curved mesh and the rigid Duo joint layout.
+    static func project(_ s:Float,length:Float,orbit:SIMD4<Float>,slope:Float=0)->SIMD3<Float> {
         let u=s/length-orbit.x,side=u<0 ? orbit.x:1-orbit.x
         let t=abs(u)/side,v=min(1,t),k=orbit.y
         let f=(1+k)/(1+k*v*v),extra=(t-v)/(1+k)
@@ -292,19 +324,13 @@ struct SnowTrail {
         for var sprite in flakes.dropFirst() {
             let travel=(reveal-sprite.surface.z+1)*0.5
             guard travel>0.00001 else {break}
-            sprite.style.x=travel>0.99999 ? 1:travel
-            let axis=SnowArt.opening(sprite.style.x)
             // The final tip has no successor. Map the short end pull to
             // the same progress range without moving the finished axis.
             let last=sprite.surface.z+1==surface.length
             let next=last
                 ? max(0,(surface.sign*pull/surface.radius-surface.orbit.z)/Self.endPull)
                 : max(0,travel-1)
-            let uSide=clip((sprite.style.x+next-Self.sideStart)/(2-Self.sideStart))
-            // Counter the shader's fast initial reach. Snap at the same
-            // tolerance as the successor's axis after arc inversion.
-            let sides:Float=next>0.99999 ? 1:uSide*(0.72+0.28*uSide)
-            sprite.handoff=SIMD4(axis.fade,axis.growth,0,sides)
+            sprite.openLink(travel,next:next)
             if u<1 {
                 sprite.pose.lowHalf+=shift
                 sprite.style.y*=smooth(u/0.40)
@@ -341,7 +367,7 @@ private struct SnowAxis {
     }
 }
 
-private struct SnowEndpoint {
+struct SnowEndpoint {
     private var x=SnowAxis(),y=SnowAxis()
     mutating func track(_ point:V,_ t:Double,_ unit:Float)->V {
         V(x.track(point.x,t,unit),y.track(point.y,t,unit))
@@ -350,7 +376,7 @@ private struct SnowEndpoint {
 
 // A side-on grip narrows the measured palm and can hide the index
 // behind the thumb. Compare that pose to the same hand when open.
-private struct SnowGrip {
+struct SnowGrip {
     private var openWidth:Float=0,openReach:Float=0
     private var lastOpen:Double?
     private var start:Double?
@@ -397,6 +423,57 @@ private struct SnowGrip {
     }
 }
 
+// Signed wrist input, single-direction output. Positive speed is the
+// magnitude; negative yaw brings the left edge towards the camera.
+struct SpinMomentum {
+    private(set) var angle:Float=0,speed:Float=0
+    private var direction:Float=0,travel:Float=0,reserve:Float=0
+
+    mutating func interruptStroke() {direction=0;travel=0}
+
+    mutating func advance(_ wrist:Float?,_ dt:Float) {
+        guard dt>0 else {return}
+        // Use the same time steps in the time-scrubbed preview and at
+        // different camera rates, including when a frame spans a reversal.
+        let count=Int(dt*120)
+        for _ in 0..<count {integrate(wrist ?? 0,1/120)}
+        let tail=dt-Float(count)/120
+        if tail>0 {integrate(wrist ?? 0,tail)}
+    }
+
+    private mutating func integrate(_ wrist:Float,_ dt:Float) {
+        reserve*=exp(-0.21*dt)
+        let input=min(15,abs(wrist))
+        var driving=direction==0 || (travel==0 && direction*wrist>0)
+        if input>0 {
+            // Count one return stroke only after real angular travel away
+            // from the last extreme. Tremor around it cancels out.
+            travel+=copysign(input,wrist)*dt
+            if travel*direction >= -0.00001 && direction != 0 {travel=0}
+            if abs(travel)>=0.55 {
+                if direction != 0 {reserve=min(1,reserve+0.40)}
+                direction=copysign(1,travel)
+                travel=0
+                driving=true
+            }
+        }
+        // Preserve the old response for one twist. Subsequent twists add
+        // torque proportional to remaining headroom, even at lower input
+        // speed. At the cap the reserve still extends the coast.
+        let follow:Float=driving && input>speed ? 24:0
+        let push:Float=driving && direction != 0 ? 1.9*input*reserve:0
+        let drive=follow+push
+        let rate=drive>0 ? drive:2.05-1.65*reserve
+        let goal=drive>0 ? (input*follow+15*push)/drive:0
+        let decay=exp(-rate*dt)
+        angle-=max(0,goal*dt+(speed-goal)*(-expm1(-rate*dt))/rate)
+        speed=min(15,goal+(speed-goal)*decay)
+        if input==0 && speed<0.045 {
+            speed=0;reserve=0;interruptStroke()
+        }
+    }
+}
+
 struct SnowSequence {
     private(set) var phase=SnowPhase.pinch
     private(set) var art=SnowArt()
@@ -404,6 +481,20 @@ struct SnowSequence {
     private var born:Double=0,since:Double?,lastSeen:Double?
     private(set) var control=SnowPalm()
     private var trail:SnowTrail?
+    // RGB-D Snowflake owns its strip in camera metres. The common gesture
+    // classifier still owns the six phases, pickup, loss and fist timing.
+    var metricLocked=false,metricReady=false
+    private(set) var metricPull=false
+    private(set) var metricEntry=V.zero
+    private var rig:(any PalmRig)?
+    private var stacking=false
+    private var pairSeen:Double?
+    func bridgingDuo(_ time:Double)->Bool {
+        phase == .chain && time-(pairSeen ?? -.infinity)<0.10
+    }
+    private var pullStart:Double?
+    private var palms=DuoPalms()
+    private var nearRight:Double?
     private(set) var lastPull:Float=0
     private var shoulderX:Float?
     private var frozen=SnowArt()
@@ -412,6 +503,7 @@ struct SnowSequence {
     private mutating func draw(_ a:V,_ b:V,_ t:Double) {
         let p=firstTip.track(a,t,unit),q=secondTip.track(b,t,unit)
         art = .draw(p,q,unit)
+        if stacking {art.preparePlate()}
     }
     private mutating func reveal(_ dx:Float,_ t:Double) {
         lastPull=pullAxis.track(dx,t,unit)
@@ -429,10 +521,16 @@ struct SnowSequence {
         if since==nil {since=t}
         return t-(since ?? t)>=duration
     }
-    mutating func step(_ hands:[Hand],_ tips:[Hand],_ t:Double,bodyX:Float?=nil,viewport:V?=nil,frame:CVPixelBuffer?=nil) {
+    mutating func step(_ hands:[Hand],_ tips:[Hand],_ t:Double,bodyX:Float?=nil,viewport:V?=nil,frame:CVPixelBuffer?=nil,mode:Mode = .snow,shoulders:ShoulderFrame?=nil,metric:Bool=false) {
+        metricPull=false
+        stacking=mode == .stack
         if phase == .burst {
-            art=frozen.shatter(Float(t-born))
+            if !metric {art=frozen.shatter(Float(t-born))}
             if t-born>=1.55 {self=SnowSequence()}
+            return
+        }
+        if rig != nil {
+            updateDuo(hands,t,frame,shoulders)
             return
         }
         let dt=t-(lastSeen ?? t)
@@ -472,8 +570,37 @@ struct SnowSequence {
             // With the other hand lowered, a relaxed thumb can sit close
             // to the index finger even though the palm is clearly open.
             guard phase == .bloom else {since=nil;return}
-            let open=hands.filter{$0.closed<=1 && $0.gap>(hands.count==1 ? 0.50:0.68) &&
-                distance($0.palm,origin)<radius*0.72}
+            if mode.isPairSnow {
+                // Assign roles only when both palms are visible and separated.
+                guard let pair=DuoPair(hands), pair.left.closed<=1, pair.left.gap>0.60,
+                      distance(pair.left.palm,origin)<radius*0.80,
+                      let first=art.ice.first else {since=nil;return}
+                if pair.right.closed<=1 && pair.right.gap>0.60 &&
+                    distance(pair.right.palm,pair.left.palm)<radius*1.55 {nearRight=t}
+                if held(true,t,0.075) {
+                    phase = .sweep;since=nil
+                    if let nearRight,t-nearRight<0.13 {pullStart=t}
+                    let screen=viewport ?? V(1920,1080)
+                    if stacking {rig=StackRig(first,screen,t)}
+                    else {rig=DuoRig(first,screen,t,bodyX:bodyX)}
+                    pairSeen=t
+                    updateDuo(hands,t,frame,shoulders)
+                }
+                return
+            }
+            let open=(metric ? tips:hands).filter { hand in
+                guard hand.closed<=1 && hand.gap>(hands.count==1 ? 0.50:0.68) else {return false}
+                let d=hand.palm-origin
+                if length(d)<radius*0.72 {return true}
+                guard mode == .spin,d.y>0,abs(d.x)<radius*0.65 else {return false}
+                // Accept a hand reaching the bottom tip from below as well
+                // as the original pickup behind the centre of the flake.
+                let bottom=origin.y+radius
+                return length(d)<radius*1.06 || [4,8,12,16,20].contains {
+                    let p=hand.p[$0]
+                    return abs(p.x-origin.x)<radius*0.8 && p.y<=bottom+0.28*hand.width
+                }
+            }
             guard let h=open.min(by:{distance($0.palm,origin)<distance($1.palm,origin)}) else {since=nil;return}
             if held(true,t,0.085) {
                 phase = .sweep;since=nil
@@ -484,9 +611,9 @@ struct SnowSequence {
         }
         // Optical recovery only moves the reveal on an already locked arc.
         // Keep the real landmark timestamp for timeouts and reacquisition.
-        guard let h=control.follow(hands,t,gap:dt,unit:unit,frame:frame,locked:trail?.locked==true) else {
+        guard let h=control.follow(metric ? tips:hands,t,gap:dt,unit:unit,frame:frame,locked:metric ? metricLocked:trail?.locked==true) else {
             lastSeen=t-dt;since=nil;grip.interrupt()
-            if control.bridging {
+            if control.bridging && !metric {
                 reveal(control.position.x-origin.x,t)
             }
             if dt>2.4 {self=SnowSequence()}
@@ -498,20 +625,58 @@ struct SnowSequence {
             let aiming=outside && h.closed<=1 && abs(delta.y)<abs(delta.x)
             guard held(aiming,t,0.045) || (aiming && abs(delta.x)>1.12*radius) else {return}
             guard let first=art.ice.first else {return}
-            trail=SnowTrail(first,entry:delta,bodyX:shoulderX,viewport:viewport)
+            if metric {metricEntry=delta}
+            else {trail=SnowTrail(first,entry:delta,bodyX:shoulderX,viewport:viewport)}
             phase = .chain;since=nil
         }
         guard phase == .chain else {return}
-        let ready=trail?.locked==true && art.ice.count>1 && art.ice[1].style.x>=0.5
+        let ready=metric ? metricReady:trail?.locked==true && art.ice.count>1 && art.ice[1].style.x>=0.5
         let armed=ready && !control.moving
         // Never count a gap in observations as time spent making a fist.
         if dt>0.075 {grip.interrupt()}
         let fist=grip.closed(h,t)
         if grip.confirmed(armed && fist,t) {
             phase = .burst;born=t;since=nil;frozen=art
-            art=frozen.shatter(0)
+            if !metric {art=frozen.shatter(0)}
         } else if !fist {
-            reveal(delta.x,t)
+            if metric {metricPull=true}
+            else {reveal(delta.x,t)}
         }
+    }
+
+    private mutating func updateDuo(_ hands:[Hand],_ t:Double,_ frame:CVPixelBuffer?,_ shoulders:ShoulderFrame?) {
+        let gap=t-(pairSeen ?? t)
+        guard var rig else {return}
+        if gap>2.4 {self=SnowSequence();return}
+        let pair=DuoPair(hands)
+        if pair==nil || gap>0.075 {grip.interrupt();since=nil}
+        if pair==nil && (phase != .chain || gap>0.22) {return}
+        let (left,right)=palms.sample(pair,single:hands.count==1 ? hands[0]:nil,time:t,frame:frame)
+        var fist=false
+        if let pair {
+            pairSeen=t
+            let r=pair.right
+            fist=grip.closed(r,t)
+            if stacking && !fist {rig.steer(pair,shoulders,t)}
+            if pullStart==nil && !fist && r.closed<=1 && r.gap>0.60 &&
+                distance(r.palm,pair.left.palm)<radius*1.55 {
+                pullStart=t
+            }
+            let delta=right-left
+            if pullStart != nil && !fist && phase == .sweep && delta.x>0.5*rig.entryRadius &&
+                length(delta)>rig.entryRadius {phase = .chain}
+            // The first slot after the left anchor can be a new bud at
+            // any reach. The central plate remains stable during a pull.
+            let reference=stacking ? art.ice.count/2:1
+            let ready=phase == .chain && art.ice.count>1 && art.ice[reference].style.x>=0.5
+            if grip.confirmed(ready && fist && !rig.moving,t) {
+                phase = .burst;born=t;frozen=art
+                art=frozen.shatter(0)
+                return
+            }
+        }
+        let target=fist ? left+rig.offset:(pullStart == nil ? left:right)
+        art=rig.pose(left,target,t,unit)
+        self.rig=rig
     }
 }

@@ -58,7 +58,9 @@ fragment float4 illuminate(Raster in [[stage_in]], texture2d<float> frame [[text
             body=(.045+.61*min(1.36f,dot(q,q)))*smoothstep(0.f,3*unit,radius);
         }
     }
-    return filament(edge/unit,body,f.info.w);
+    float4 light=filament(edge/unit,body,f.info.w);
+    if(f.info.z<0)light.rgb=mix(float3(.74,.39,.99),float3(1,.88,.99),smoothstep(.24f,.96f,light.a));
+    return light;
 }
 
 // Restore the camera only where a forward finger crosses the light.
@@ -182,20 +184,31 @@ fragment float4 snowLight(Raster in [[stage_in]],constant float4 &size [[buffer(
     float2 p=abs(in.xy);
     float r=length(p);
     float opacity=f.style.y;
+    bool prism=f.surface.w==0 && f.orbit.w==1;
+    // A narrow metric strip carries the exposed Snowflake track.
+    // Only its inner section fades as the rotating spoke aligns.
+    if(f.style.w==-2.f) {
+        float cap=max(0.f,p.x-1.f)*f.pose.z;
+        float edge=length(float2(cap,p.y*f.handoff.z));
+        float weight=in.xy.x<f.handoff.x ? f.handoff.y:1.f;
+        return filament(edge/(size.w/720.f),0,weight*opacity);
+    }
     if(f.style.w==1) {
         float haze=exp(-4.4*r*r)*.78+exp(-36*r*r)*.74;
         float beam=exp(-75*p.y-2*p.x);
-        return float4(mix(float3(.01,.71,1),float3(.82,1,1),saturate(haze-.57+beam)),
+        float3 base=prism?float3(.96,.34,.94):float3(.01,.71,1);
+        return float4(mix(base,prism?float3(1,.92,1):float3(.82,1,1),saturate(haze-.57+beam)),
                       saturate(haze+beam)*(1-smoothstep(.76f,1.1f,r))*opacity);
     }
     bool link=f.style.w<0;
     float viewScale=f.surface.w>0?f.style.z:1.f;
-    float localRadius=f.pose.z*(link?f.style.x:1.f);
+    float localRadius=f.pose.z*((link && f.surface.w>0)?f.style.x:1.f);
     float radius=localRadius*viewScale;
     float unit=1/max(1.f,radius*min(size.x/size.z,size.y/size.w));
     if(f.style.w>1) {
         float s=1-p.x-3.6*p.y;
-        return float4(mix(float3(.09,.71,1),float3(.8,1,1),saturate(1-abs(s)*2)),
+        float3 base=prism?float3(.68,.36,.98):float3(.09,.71,1);
+        return float4(mix(base,prism?float3(1,.87,.99):float3(.8,1,1),saturate(1-abs(s)*2)),
                       smoothstep(-unit,unit,s)*opacity);
     }
     if(r>1.115)discard_fragment();
@@ -288,5 +301,375 @@ fragment float4 snowLight(Raster in [[stage_in]],constant float4 &size [[buffer(
         opacity*=smoothstep(0.f,.04f,f.style.x);
     }
     alpha*=1-smoothstep(1.02f,1.115f,r);
+    if(prism)col=mix(float3(.73,.43,.99),float3(1,.86,1),saturate(.63*rim+.27*gradient+.38*line));
     return float4(col,alpha*opacity);
+}
+
+// Each branch is a strip of nine cells. Its cross section runs from
+// the rear edge over the front ridge, down the wall and around the back.
+// Camera-facing normals are retained by the depth pass even at steep angles.
+struct PrismVarying {
+    float4 position [[position]];
+    float3 model;
+    float3 edge; // transverse position, distance along branch, light at the growth front
+    float2 material; // transparency, apparent depth
+    uint side [[flat]];
+};
+
+constant float2 profile[10]={
+    float2(0,.009),float2(.088,.038),float2(.19,.009),float2(.23,.100),
+    float2(.302,.13),float2(.44,.012),float2(.535,.17),float2(.692,.226),
+    float2(.78,.078),float2(1,0)
+};
+constant uint cornerOrder[6]={0,1,2,2,1,3};
+vertex PrismVarying stackVertex(uint i [[vertex_id]],uint id [[instance_id]],
+                  constant float4 &size [[buffer(0)]],constant Ice *plates [[buffer(1)]]) {
+    Ice f=plates[id];
+    uint quad=i/6,arm=quad/54,band=quad%6;
+    uint corner=cornerOrder[i%6],section=(quad/6)%9+(corner&1),rib=(band+(corner>>1))%6;
+    bool wall=(band==0 || band==3);
+    float a=float(arm)*1.047197551f;
+    float2 spoke=float2(cos(a),sin(a));
+    bool primary=arm%3==0;
+    float t=primary?f.style.x:sideGrowth(f.style.x,spoke);
+    // For the seed only, the two opposing tips stay on the real pinches.
+    float extension=(primary && f.surface.z==0)?1.f:t*(2.f-t);
+    float2 shape=profile[section];
+    float blade=section>=6?smoothstep(primary?.145f:.51f,primary?.90f:1.f,t):
+                            smoothstep(primary?.055f:.40f,primary?.63f:.84f,t);
+    if(section<3)blade=smoothstep(0.f,.34f,t);
+    float width=mix(.008f,shape.y,blade)*extension;
+    float transverse=rib==5?0.f:clamp(float(rib)-2.f,-1.f,1.f);
+    float x=shape.x*extension,y=width*transverse;
+    float thickness=(.012f+.029f*blade)*extension*(section==9?.12f:1.f);
+    float z=(rib==0 || rib>=4)?thickness:-thickness;
+    if(rib==5)z+=width*.36f;
+    if(rib==2)z-=width*.36f;
+    float phi=a+f.pose.w;
+    float2 uv=float2(x*cos(phi)-y*sin(phi),x*sin(phi)+y*cos(phi));
+    float2 axis=f.surface.xy,perp=float2(-axis.y,axis.x);
+    float c=cos(f.style.z),s=sin(f.style.z);
+    float3 model=float3(axis*(uv.x*c+z*s)+perp*uv.y,z*c-uv.x*s);
+    // Off-axis pinhole projection. Both front ridges and the back of
+    // each wall share the same camera, with true perspective division.
+    float dz=model.z*f.surface.z;
+    float w=1.f+dz;
+    float2 plane=(f.pose.xy-.5f*size.zw)*w+model.xy*f.pose.z-f.orbit.xy*dz;
+    // Spin uses a symmetric projection about the palm's vertical axis.
+    // Retain optical depth in clip W for the same per-facet LiDAR test.
+    if(f.orbit.w<0.f)plane=(f.pose.xy-.5f*size.zw+model.xy*f.pose.z)*w;
+    float2 clip=plane*min(size.x/size.z,size.y/size.w)/size.xy*float2(2,-2);
+    float viewDepth=(1.f+f.orbit.z)*w;
+    float4 position=float4(clip,.37f*viewDepth*w,w);
+    return {position,model,float3(transverse,shape.x,blade),
+            float2(f.style.y,f.orbit.z),uint(wall)};
+}
+// A solid, double-sided card. Five samples per corner give a rounded
+// perimeter, with an actual edge between the two printed faces.
+float2 cardCorner(uint index) {
+    uint j=index%20u, quadrant=j/5u;
+    float phi=(float(quadrant)+float(j%5u)*.25f)*1.570796327f;
+    float2 sign2=float2((quadrant==0u || quadrant==3u)?1.f:-1.f,quadrant<2u?1.f:-1.f);
+    return sign2*float2(.566f,.956f)+.044f*float2(cos(phi),sin(phi));
+}
+
+// Keep overlapping cards in deal order, with depth variation inside
+// each layer for the face and edge. Clip W and optical Z stay physical
+// for perspective and real-world occlusion, even at crossed wrists.
+float cardLayer(float index,float viewDepth) {
+    return .18f+.028f*index+.008f*clamp(viewDepth,.02f,3.f);
+}
+
+// The palmar normal points toward the lens at tilt pi. Assign the
+// reverse to the physical -Z face so the depth pass decides visibility.
+constant uint cardBackSide=6u;
+vertex PrismVarying cardVertex(uint i [[vertex_id]],uint id [[instance_id]],
+                       constant float4 &size [[buffer(0)]],constant Ice *plates [[buffer(1)]]) {
+    Ice f=plates[id];
+    uint segmentID=i/12u,tri=(i%12u)/3u,j=i%3u;
+    float2 local;
+    float thickness=.014f;
+    float z;
+    if(tri<2u) {
+        local=j==0u ? float2(0):cardCorner(segmentID+j-1u);
+        z=tri==0u ? -thickness:thickness;
+    } else {
+        uint corner=cornerOrder[i%6u];
+        local=cardCorner(segmentID+(corner&1u));
+        z=(corner>>1u)==0u ? -thickness:thickness;
+    }
+    // The contact's first basis vector points from wrist to fingertips.
+    float2 up=float2(cos(f.pose.w),sin(f.pose.w));
+    float2 uv=-local.y*up+local.x*float2(-up.y,up.x);
+    float2 axis=f.surface.xy,perp=float2(-axis.y,axis.x);
+    float c=cos(f.style.z),s=sin(f.style.z);
+    float3 model=float3(axis*(uv.x*c+z*s)+perp*uv.y,z*c-uv.x*s);
+    float dz=model.z*f.surface.z,w=1.f+dz;
+    float2 plane=(f.pose.xy-.5f*size.zw)*w+model.xy*f.pose.z-f.orbit.xy*dz;
+    float2 clip=plane*min(size.x/size.z,size.y/size.w)/size.xy*float2(2,-2);
+    float viewDepth=(1.f+f.orbit.z)*w;
+    return {float4(clip,cardLayer(f.handoff.y,viewDepth)*w,w),model,float3(local,f.orbit.w),
+            float2(f.style.y,f.orbit.z),tri==0u ? cardBackSide:(tri==1u ? 2u:3u)};
+}
+
+
+// Four edge glints and six floating sparks per card. These go through
+// the card and real-scene depth tests before contributing to the bloom.
+vertex PrismVarying cardGlintVertex(uint i [[vertex_id]],uint id [[instance_id]],
+                  constant float4 &size [[buffer(0)]],constant Ice *plates [[buffer(1)]]) {
+    Ice f=plates[id];
+    uint j=i/6u,k=cornerOrder[i%6u];
+    float2 quad=float2(float(k&1u),float(k>>1u))*2.f-1.f;
+    bool corner=j<4u;
+    float seed=f.handoff.y*2.39996f+float(j)*1.5707963f;
+    float time=f.orbit.w,beat=2.f*time+seed;
+    float pulse=powr(.5f+.5f*cos(beat),8.f);
+    float2 anchor;
+    float radius;
+    float intensity;
+    if(corner) {
+        anchor=cardCorner(j*5u+2u);
+        radius=.27f+.20f*pulse;
+        intensity=.06f+.94f*pulse;
+    } else {
+        float a=seed*1.39f+time;
+        anchor=float2(cos(a),sin(a))*float2(.79f,1.24f)*(1.08f+.19f*cos(beat));
+        radius=.052f+.052f*pulse;
+        intensity=.12f+.84f*powr(.5f+.5f*cos(3.f*time+seed*3.7f),2.f);
+    }
+    float2 up=float2(cos(f.pose.w),sin(f.pose.w));
+    float2 uv=-anchor.y*up+anchor.x*float2(-up.y,up.x);
+    float2 axis=f.surface.xy,perp=float2(-axis.y,axis.x);
+    float c=cos(f.style.z),s=sin(f.style.z);
+    float3 model=float3(axis*(uv.x*c)+perp*uv.y,-uv.x*s-.021f);
+    float dz=model.z*f.surface.z,w=1.f+dz;
+    float angle=-.37f+.28f*sin(seed+time);
+    float2 dir=float2(cos(angle),sin(angle));
+    float2 offset=(dir*quad.x+float2(-dir.y,dir.x)*quad.y)*radius;
+    float2 plane=(f.pose.xy-.5f*size.zw)*w+(model.xy+offset)*f.pose.z-f.orbit.xy*dz;
+    float2 clip=plane*min(size.x/size.z,size.y/size.w)*float2(2,-2)/size.xy;
+    float viewDepth=(1.f+f.orbit.z)*w;
+    return {float4(clip,cardLayer(f.handoff.y,viewDepth)*w,w),model,float3(quad,radius),
+            float2(f.style.y*intensity,f.orbit.z),corner ? 4u:5u};
+}
+float4 cardSpark(PrismVarying v) {
+    float2 q=abs(v.edge.xy);
+    float px=clamp(.52f*fwidth(v.edge.x),.002f,.18f);
+    float r=length(q);
+    float core=(v.side==4u?.028f:.085f)+px;
+    float star=exp2(-1.15f*r*r/(core*core));
+    float thin=.006f+.68f*px;
+    float major=exp(-q.y/thin-3.6f*q.x);
+    float minor=exp(-q.x/(thin*1.4f)-8.f*q.y);
+    float strength=star*1.8f+major+minor+.28f*exp(-9.f*r);
+    float3 tint=mix(float3(.31,.56,1),float3(.98,1,1),saturate(strength));
+    return float4(tint,saturate(strength)*(1.f-smoothstep(.72f,1.f,r))*v.material.x);
+}
+
+// Distances are in half-card heights. Contours stay attached to the
+// printed surface on either face, including in a steep perspective view.
+float cardStar(float2 p,float2 extent,float pinch) {
+    float2 d=abs(p)/extent;
+    return (d.x+d.y+pinch*d.x*d.y-1.f)*min(extent.x,extent.y);
+}
+float cardStroke(float d,float width,float aa) {
+    return 1.f-smoothstep(width-aa,width+aa,abs(d));
+}
+float cardBox(float2 p,float2 b,float r) {
+    float2 d=abs(p)-b+r;
+    return length(max(d,0.f))+min(max(d.x,d.y),0.f)-r;
+}
+// Tapered quadratic in local print coordinates. Two projections refine
+// the chord estimate even on the tightly curved corner flourishes.
+float cardRibbon(float2 p,float2 a,float2 b,float2 c,float2 widths) {
+    float2 chord=c-a,curve=a-2.f*b+c;
+    float t=saturate(dot(p-a,chord)/dot(chord,chord));
+    for(int i=0;i<2;i++) {
+        float2 e=(a-p)+t*(2.f*(b-a)+t*curve);
+        float2 d=2.f*((b-a)+t*curve);
+        t=saturate(t-dot(e,d)/max(.01f,dot(d,d)+2.f*dot(e,curve)));
+    }
+    return length((a-p)+t*(2.f*(b-a)+t*curve))-mix(widths.x,widths.y,t);
+}
+
+float3 cardReverse(float2 p,float aa,float cold,float shine) {
+    float2 q=abs(p);
+    float frame=-cardBox(q,float2(.61f,1.f),.044f);
+    float3 blue=float3(.18f,.40f,1.f);
+    float3 base=mix(float3(.009f,.027f,.069f),float3(.028f,.092f,.17f),.18f+.62f*cold);
+    base+=float3(.016f,.026f,.047f)*shine;
+    float3 metal=mix(float3(.18f,.29f,.52f),float3(.42f,.58f,.94f),.13f+.79f*cold);
+    metal+=float3(.17f,.19f,.24f)*shine;
+
+    // The four symmetrically folded quarters make the design reversible.
+    // An oval links the two hollow lozenges. The outer arcs pass under
+    // the long pointed bands that sweep up into the corners.
+    float loop=cardRibbon(q,float2(.321f,0),float2(.321f,.235f),float2(.058f,.409f),float2(.010f,.019f));
+    float arch=cardRibbon(q,float2(-.082f,.876f),float2(.398f,.846f),float2(.532f,.326f),float2(.022f,.002f));
+    float wing=cardRibbon(q,float2(.09f,.460f),float2(.453f,.555f),float2(.554f,.901f),float2(.038f,.001f));
+    float tip=cardRibbon(q,float2(.079f,.916f),float2(.327f,.816f),float2(.389f,.612f),float2(.002f,.015f));
+    float spine=cardRibbon(q,float2(.533f,.380f),float2(.562f,.78f),float2(.360f,.911f),float2(.002f,.014f));
+    float rim=cardBox(p,float2(.547f,.918f),.121f);
+    float trim=min(abs(rim)-.009f,min(spine,tip));
+    float under=min(loop,arch);
+    float2 jewel=float2(q.x,q.y-.445f);
+    float diamond=max(cardStar(jewel,float2(.135f,.182f),.42f),
+                      -cardStar(jewel,float2(.060f,.087f),.24f));
+    float band=min(wing,diamond);
+    float3 ink=base+blue*(.48f*exp(-frame*21.f)+.09f*exp(-58.f*abs(rim)));
+    ink=mix(ink,metal*.74f,1.f-smoothstep(-aa,aa,trim));
+    ink=mix(ink,metal*.87f,1.f-smoothstep(-aa,aa,under));
+    ink*=1.f-.64f*(1.f-smoothstep(.001f,.018f,band));
+    float facet=.87f+.17f*step(0.f,p.x*p.y)*saturate(1.f-5.f*q.x);
+    ink=mix(ink,metal*facet,1.f-smoothstep(-aa,aa,band));
+    ink+=float3(.14f,.18f,.26f)*cardStroke(band+.004f,.003f,aa);
+    ink+=blue*(.055f*exp(-48.f*abs(min(under,band))));
+    ink=mix(ink,float3(.05f,.105f,.235f),cardStroke(frame-.046f,.010f,aa));
+    return mix(ink,mix(float3(.33f,.54f,1.f),float3(.80f,.92f,1.f),.66f*cold+.32f*shine),
+               cardStroke(frame-.010f,.007f,aa));
+}
+
+float4 cardPaint(PrismVarying v) {
+    float2 p=v.edge.xy,q=abs(p);
+    float phase=v.edge.z;
+    float3 n=cross(dfdx(v.model),dfdy(v.model));
+    n*=rsqrt(max(dot(n,n),1.e-15f));
+    if(n.z>0.f)n=-n;
+    float aa=clamp(.52f*max(length(dfdx(p)),length(dfdy(p))),.001f,.035f);
+    float3 pearl=float3(.90f,1.f,1.f);
+
+    float3 blue=float3(.19f,.44f,1.f);
+
+    float sheen=p.x+.44f*p.y+.85f*n.x-.42f*n.y-1.64f*sin(phase);
+    float shine=exp2(-45.f*sheen*sheen);
+    float cold=.5f+.5f*cos(5.f*p.x-3.f*p.y+phase+2.f*n.x);
+    if(v.side==cardBackSide)return float4(saturate(cardReverse(p,aa,cold,shine)),v.material.x);
+    if(v.side==3u) {
+        float t=.16f+.4f*cold+.3f*shine+.22f*abs(n.y);
+        return float4(mix(blue,pearl,t),v.material.x);
+    }
+
+    // Smoked blue enamel under a moving reflection.
+    float3 ink=mix(float3(.021f,.048f,.128f),float3(.108f,.164f,.318f),
+                   .18f+.53f*cold+.12f*p.y);
+    float mist=sin(p.x*6.f+phase)*sin(7.f*p.y-phase)+.38f*sin(12.f*p.x+8.f*p.y+phase);
+    ink+=float3(.028f,.036f,.074f)*(.64f*mist+.68f*shine);
+    float frame=-cardBox(q,float2(.61f,1.f),.047f);
+    float outer=cardStroke(frame-.012f,.0075f,aa);
+    ink+=blue*(.47f*exp(-21.f*frame)+.14f*exp(-45.f*abs(frame-.065f)));
+
+    // A fine silver rail breaks into three tapered blades at each
+    // corner. Tangent joins and cuts are in local surface coordinates.
+    float2 d=float2(.537f,.906f)-q;
+    float rail=max(cardStroke(d.x,.0058f,aa)*smoothstep(.19f,.36f,d.y),
+                   cardStroke(d.y,.0058f,aa)*smoothstep(.12f,.26f,d.x));
+    float2 a=d-float2(.185f,.196f);
+    float top=max(max(-d.y,d.y-.82f*d.x),length(float2(a.x,a.y*.91f))-.211f);
+    float topCut=length((d-float2(.232f,.182f))*float2(.87f,1.f))-.176f;
+    top=max(max(top,-topCut),d.x-.244f);
+    float left=max(max(-d.x,1.58f*d.x-d.y),d.y-.34f);
+    left=max(left,-(length((d-float2(.167f,.33f))*float2(1.f,.61f))-.167f));
+    left=max(left,.105f+.82f*d.x-d.y);
+    float t=saturate((d.y-.025f)/.244f);
+    float spine=.159f*t+.018f*sin(3.14159265f*t);
+    float leaf=max(max(.025f-d.y,d.y-.269f),abs(d.x-spine)-.030f*sin(3.14159265f*t));
+    float corner=min(min(top,left),leaf);
+    float3 silver=mix(float3(.39f,.46f,.84f),float3(.76f,.88f,1),.2f+.68f*cold);
+    float3 white=mix(float3(.68f,.79f,1),pearl,.49f+.5f*cold);
+    float luster=1.f-.42f*smoothstep(.34f,1.f,p.y);
+    ink=mix(ink,silver*luster,1.f-smoothstep(-aa,aa,corner));
+    float edge=max(rail,cardStroke(corner,.005f,aa));
+    ink=mix(ink,white*luster,edge);
+    float crown=cardStar(float2(p.x,p.y+.816f),float2(.094f,.113f),.94f);
+    ink=mix(ink,mix(float3(.53f,.73f,1),pearl,.5f+.5f*sign(p.x)),1.f-smoothstep(-aa,aa,crown));
+    ink=mix(ink,pearl,cardStroke(crown,.004f,aa));
+
+    // One hollow elongated star, with a broad ice-blue bevel and a
+    // darker recessed centre. No second star inside the aperture.
+    float2 badge=float2(p.x,p.y+.085f);
+    badge.y*=badge.y>0.f?.86f:1.20f;
+    float hull=cardStar(badge,float2(.365f,.522f),1.06f);
+    float hole=cardStar(badge,float2(.188f,.287f),.57f);
+    float cut=max(hull,-hole);
+    float ridge=saturate(hole/max(.01f,hole-hull));
+    float facet=step(0.f,p.x*p.y);
+    float3 deep=mix(float3(.046f,.081f,.19f),float3(.18f,.25f,.49f),.25f+.55f*cold);
+    ink=mix(ink,deep,1.f-smoothstep(-aa,aa,hole));
+    float3 rim=mix(float3(.27f,.36f,.77f),float3(.63f,.78f,1),
+                   saturate(.13f+.60f*ridge+.15f*facet+.34f*shine-.31f*p.y));
+    rim=mix(rim,float3(.62f,.97f,1),.41f*shine+.22f*cold);
+    ink+=float3(.09f,.20f,.39f)*.43f*exp(-18.f*abs(hull));
+    ink=mix(ink,rim,1.f-smoothstep(-aa,aa,cut));
+    ink=mix(ink,white,.54f*cardStroke(hole,.003f,aa));
+    ink=mix(ink,pearl,cardStroke(hull,.0065f,aa));
+    ink=mix(ink,mix(white,pearl,.75f*shine),outer);
+    float spec=exp(-1400.f*sheen*sheen);
+    ink+=float3(.17f,.25f,.42f)*(shine*.17f+spec*(.07f+.88f*max(edge,outer)));
+    ink*=1.f-.095f*saturate(v.material.y);
+    return float4(saturate(ink),v.material.x);
+}
+
+float4 prismPaint(PrismVarying v) {
+    float3 n=cross(dfdx(v.model),dfdy(v.model));
+    n*=rsqrt(max(dot(n,n),1.e-18f));
+    if(n.z>0)n=-n;
+    float key=saturate(dot(n,float3(-.49,-.67,-.56)));
+    float fill=saturate(dot(n,float3(.74,.18,-.65)));
+    float u=abs(v.edge.x);
+    float px=max(fwidth(v.edge.x),.0001f);
+    float rim=1-smoothstep(.10f*px,1.10f*px,1-u);
+    float ridge=1-smoothstep(0.f,.78f*px,u);
+    float bloom=4*v.edge.z*(1-v.edge.z);
+    // Interior ridges split each leaf into triangular cuts. Their light
+    // varies with the face normal, remaining fixed in crystal coordinates.
+    float x=v.edge.y;
+    float split=x<.19f?.088f:(x<.44f?.302f:.692f);
+    float facet=smoothstep(-.012f,.012f,x-split+.13f*(1-u));
+    float3 frost=float3(1,.935,1);
+    float3 amethyst=float3(.32,.205,.88),rose=float3(1,.43,.84);
+    float light=saturate(.06f+.77f*key+.20f*fill+.13f*facet);
+    float3 body=mix(amethyst,rose,light);
+    body=mix(body,frost,.07f+.29f*key*key+.21f*u*u);
+    float a=.40f+.14f*key+.21f*u+.08f*facet;
+    if(v.side) {
+        body=mix(float3(.37,.20,.84),float3(1,.74,.99),.08f+.69f*key+.14f*fill);
+        a=.90f;
+    } else {
+        float shine=saturate(.99f*rim+.86f*ridge+.13f*bloom);
+        body=mix(body,frost,shine);
+        a=mix(a,1.f,shine);
+    }
+    float transmission=saturate(v.material.y*1.7f);
+    body=mix(body,body*float3(.78,.84,1),transmission);
+    a*=v.material.x*(1-.22f*transmission);
+    return float4(body,a);
+}
+
+fragment float4 stackFacet(PrismVarying v [[stage_in]]) {
+    float4 paint=(v.side==4u || v.side==5u) ? cardSpark(v):v.side>=2u ? cardPaint(v):prismPaint(v);
+    float3 body=paint.rgb;
+    float a=paint.a;
+    if(a<=.0001f)discard_fragment();
+    return float4(body*a,a);
+}
+
+vertex Raster stackScreen(uint i [[vertex_id]]) {
+    float2 uv=float2(i&1,i>>1);
+    return {float4(uv*float2(2,-2)+float2(-1,1),0,1),uv,0};
+}
+fragment float4 stackLight(Raster v [[stage_in]],texture2d<float> plates [[texture(0)]],
+                           constant uint &cards [[buffer(6)]],
+                           texture2d<float> halo [[texture(1)]]) {
+    constexpr sampler linearSampler(filter::linear,address::clamp_to_edge);
+    float4 ice=plates.sample(linearSampler,v.xy);
+    float4 haze=halo.sample(linearSampler,v.xy);
+    // Carry the cyan draw material onto the solid ridges and side walls.
+    if(cards==2u)ice.rgb=float3(ice.g*ice.g/max(.0001f,ice.a),.75f*ice.r+.25f*ice.g,min(ice.a,ice.b*1.16f));
+    float glow=saturate(haze.a*(cards==1u ? 1.32f:1.46f));
+    float alpha=ice.a+(1-ice.a)*glow;
+    float3 tint=mix(float3(.67,.32,.95),float3(1,.62,.94),saturate(haze.a*2));
+    if(cards==1u)tint=mix(float3(.19,.21,.92),float3(.42,.59,1),saturate(haze.a*2));
+    if(cards==2u)tint=mix(float3(.01,.35,.96),float3(.12,.88,1),saturate(haze.a*2));
+    float3 rgb=ice.rgb*(1+(cards==1u ? .025f:.24f)*haze.a)+(1-ice.a)*tint*glow;
+    return float4(rgb/max(alpha,.0001f),alpha);
 }

@@ -44,18 +44,29 @@ enum Stage:Int,CaseIterable {
     ][rawValue] }
 }
 
-// Sample only during the two-hand draw. One outstanding Vision request
-// at most, with no wait on the camera or hand inference queues.
+// Mirrored camera pixels, matching the palm landmarks. The axis points
+// from screen left to screen right regardless of Vision's joint labels.
+struct ShoulderFrame {
+    let center:V,axis:V,span:Float
+}
+
+// One outstanding Vision request at most, with no wait on the camera
+// or hand inference queues. Snowflake samples more often for LiDAR fusion.
 final class ShoulderGuide {
     private let lock=NSLock()
     private var busy=false
     private var requested = -Double.infinity
-    private var sample:(x:Float,time:Double)?
+    private var sample:(body:ShoulderFrame,time:Double)?
+    private var filtered:(body:ShoulderFrame,time:Double)?
     static func center(_ frame:CVPixelBuffer)->Float? {
+        measure(frame)?.center.x
+    }
+    static func measure(_ frame:CVPixelBuffer)->ShoulderFrame? {
         let request=VNDetectHumanBodyPoseRequest()
         let handler=VNImageRequestHandler(cvPixelBuffer:frame,orientation:.upMirrored)
         do {try handler.perform([request])} catch {return nil}
-        var best:Float=0,center:Float?
+        let w=Float(CVPixelBufferGetWidth(frame)),h=Float(CVPixelBufferGetHeight(frame))
+        var best:Float=0,body:ShoulderFrame?
         for pose in request.results ?? [] {
             guard let a=try? pose.recognizedPoint(.leftShoulder),
                   let b=try? pose.recognizedPoint(.rightShoulder),
@@ -63,30 +74,57 @@ final class ShoulderGuide {
             let span=abs(Float(a.x-b.x))
             let score=span*min(a.confidence,b.confidence)
             if span>0.07 && score>best {
-                center=Float(a.x+b.x)*0.5*Float(CVPixelBufferGetWidth(frame))
+                let center=V(Float(a.x+b.x)*0.5*w,Float(1-(a.y+b.y)*0.5)*h)
+                let delta=V(Float(b.x-a.x)*w,Float(a.y-b.y)*h)
+                let width=length(delta)
+                guard width.isFinite,width>0 else {continue}
+                let axis=(delta.x<0 ? -delta:delta)/width
+                body=ShoulderFrame(center:center,axis:axis,span:width)
                 best=score
             }
         }
-        return center
+        return body
     }
     func estimate(_ frame:CVPixelBuffer,_ time:Double)->Float? {
+        latestFrame(frame,time)?.center.x
+    }
+    func estimateFrame(_ frame:CVPixelBuffer,_ time:Double)->ShoulderFrame? {
+        guard let target=latestFrame(frame,time) else {return nil}
+        // Interpolate the low-rate torso observations at the hand rate
+        // so a new shoulder sample cannot rotate the entire fan in one step.
         lock.lock()
-        let submit = !busy && time-requested>0.32
+        defer {lock.unlock()}
+        var body=target
+        if let old=filtered,time>=old.time,time-old.time<0.32 {
+            let a=1-exp(-Float(time-old.time)*12)
+            body=ShoulderFrame(center:mix(old.body.center,target.center,a),
+                               axis:normalize(mix(old.body.axis,target.axis,a)),
+                               span:old.body.span+(target.span-old.body.span)*a)
+        }
+        filtered=(body,time)
+        return body
+    }
+    func snowFrame(_ frame:CVPixelBuffer,_ time:Double)->ShoulderFrame? {
+        latestFrame(frame,time,interval:0.080,ttl:0.150)
+    }
+    private func latestFrame(_ frame:CVPixelBuffer,_ time:Double,interval:Double=0.32,ttl:Double=1.2)->ShoulderFrame? {
+        lock.lock()
+        let submit = !busy && time-requested>=interval
         if submit {busy=true;requested=time}
         let latest=sample
         lock.unlock()
         if submit {
             let t=time
             DispatchQueue.global(qos:.utility).async {
-                let x=Self.center(frame)
+                let body=Self.measure(frame)
                 self.lock.lock()
-                if let x {self.sample=(x,t)}
+                if let body {self.sample=(body,t)}
                 self.busy=false
                 self.lock.unlock()
             }
         }
-        guard let latest,time-latest.time<1.2 else {return nil}
-        return latest.x
+        guard let latest,time-latest.time<ttl else {return nil}
+        return latest.body
     }
 }
 
@@ -120,15 +158,19 @@ struct Gesture {
         if since == nil {since=t}
         return t-since! >= delay
     }
-    mutating func update(_ raw:[Hand],_ t:Double,frame:CVPixelBuffer?=nil) {
-        let single = mode == .snow ? !snow.requiresPair : (stage == .hold || stage == .transfer)
+    // Crystal's RGB-D tracker supplies stable identities and refined
+    // contacts separately from the raw gesture classification signal.
+    mutating func update(_ raw:[Hand],_ t:Double,frame:CVPixelBuffer?=nil,
+                         tracked:[Hand]?=nil,fastFollow:Float=0) {
+        let single = mode.isPairSnow ? snow.phase == .burst : mode.isSnow ? !snow.requiresPair : (stage == .hold || stage == .transfer)
         let dt=Float(t-lastTime)
         lost=raw.count < (single ? 1:2)
         if lost {
             visible=raw
-            if mode == .snow {
-                snow.step(raw,raw,t,frame:frame)
-                if snow.phase == .burst || snow.control.bridging {lost=false}
+            if mode.isSnow {
+                snow.step(raw,raw,t,frame:frame,mode:mode)
+                if snow.phase == .burst || snow.control.bridging ||
+                    (mode.isPairSnow && snow.bridgingDuo(t)) {lost=false}
             }
             since=nil
             if dt>0.32 && !single {shapes=[]}
@@ -136,7 +178,7 @@ struct Gesture {
             return
         }
         var hands=raw
-        if hands.count==2 {
+        if tracked==nil,hands.count==2 {
             if last.count==2 && dt<0.6 {
                 let direct=distance(hands[0].wrist,last[0].wrist)+distance(hands[1].wrist,last[1].wrist)
                 let other=distance(hands[1].wrist,last[0].wrist)+distance(hands[0].wrist,last[1].wrist)
@@ -147,19 +189,26 @@ struct Gesture {
         }
         if dt>0.15 {since=nil}
         // Match identities first. Keep the classifier independent of texture corrections.
-        visible=hands
-        let locked=frame.flatMap { CVPixelBufferLockBaseAddress($0,.readOnly)==kCVReturnSuccess ? $0:nil }
-        for i in hands.indices {
-            if i>=last.count {contacts[i]=ContactTrack()}
-            visible[i]=contacts[i].refine(hands[i],frame:locked,dt:dt)
+        if let tracked,tracked.count==hands.count {
+            visible=tracked
+        } else {
+            visible=hands
+            let locked=frame.flatMap { CVPixelBufferLockBaseAddress($0,.readOnly)==kCVReturnSuccess ? $0:nil }
+            for i in hands.indices {
+                if i>=last.count {contacts[i]=ContactTrack()}
+                visible[i]=contacts[i].refine(hands[i],frame:locked,dt:dt)
+            }
+            if let locked {CVPixelBufferUnlockBaseAddress(locked,.readOnly)}
         }
-        if let locked {CVPixelBufferUnlockBaseAddress(locked,.readOnly)}
         for i in hands.indices where i<last.count {hands[i]=hands[i].filtered(last[i],dt:dt)}
         last=hands;lastTime=t
-        if mode == .snow {
-            let sampling=snow.phase == .draw || snow.phase == .bloom
+        if mode.isSnow {
+            let sampling=mode != .stack && (snow.phase == .draw || snow.phase == .bloom)
             let bodyX=sampling ? frame.flatMap{shoulders.estimate($0,t)}:nil
-            snow.step(hands,visible,t,bodyX:bodyX,viewport:frame.map{V(Float(CVPixelBufferGetWidth($0)),Float(CVPixelBufferGetHeight($0))) },frame:frame)
+            let follow=mode == .stack && snow.phase != .pinch && snow.phase != .burst
+            let body=follow ? frame.flatMap{shoulders.estimateFrame($0,t)}:nil
+            let viewport=frame.map{V(Float(CVPixelBufferGetWidth($0)),Float(CVPixelBufferGetHeight($0)))}
+            snow.step(hands,visible,t,bodyX:bodyX,viewport:viewport,frame:frame,mode:mode,shoulders:body)
             return
         }
         let a=hands[0],lead=visible[0]
@@ -169,7 +218,7 @@ struct Gesture {
             let pitch=clip(change / 1.6 + 0.5)-0.5
             let progress=stage == .transfer ? clip(age/0.55):1
             let target=lead.palm+V(0,-radius*1.32)
-            let follow=1-exp(-min(dt,0.1)*51)
+            let follow=1-exp(-min(dt,0.1)*(51+102*fastFollow))
             if progress>0.55 || hands.count==1 {
                 anchor=mix(anchor,target,follow*progress)
                 roll += (pitch-roll)*follow
@@ -247,13 +296,13 @@ extension Gesture {
         for h in visible {
             let w=h.width
             let palm=(h.z[5]+h.z[9]+h.z[17])/3
-            let grip = mode == .snow ? snow.phase == .draw : (stage == .draw || stage == .stretch)
+            let grip = mode.isSnow ? snow.phase == .draw : (stage == .draw || stage == .stretch)
             let anchorIDs = grip ? [4,8]:[4,12,20]
             let contact=anchorIDs.map {h.z[$0]}.reduce(0,+)/Float(anchorIDs.count)
             let plane:Float
             switch stage {
             case .hold,.transfer: plane=palm-w*0.17
-            case _ where mode == .snow && !grip: plane=palm-w*0.24
+            case _ where mode.isSnow && !grip: plane=palm-w*0.24
             default: plane=palm*0.32+contact*0.68
             }
             for (finger,tip) in [4,8,12,16,20].enumerated() {

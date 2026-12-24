@@ -314,3 +314,95 @@ struct SnowPalm {
         return nil
     }
 }
+
+// Two independent, short-lived motion tracks. These only supply coordinates
+// for rendering. A bridge cannot catch, arm, or shatter the chain.
+struct DuoPalms {
+    private struct Track {
+        var wrist=V.zero,point=V.zero,velocity=V.zero
+        private var sample=V.zero,correction=V.zero
+        private var recovery:Float=1,window:Float=1
+        private var patch:PalmPatch?
+        private var seen:Double?,stamp:Double?
+        private var width:Float=1
+        private var missing=false
+
+        func cost(_ hand:Hand)->Float {
+            (distance(wrist,hand.wrist)+distance(point,hand.palm))/max(width,hand.width)
+        }
+
+        mutating func step(_ hand:Hand?,_ t:Double,_ image:Pixels?) {
+            let dt=Float(min(0.08,max(0.001,t-(stamp ?? t))))
+            let age=Float(t-(seen ?? t))
+            stamp=t
+            if let h=hand {
+                let target=h.palm
+                width=h.width
+                if seen != nil && age>0 && age<0.16 {
+                    let measured=(target-sample)/age
+                    let limited=measured*min(1,40*width/max(1,length(measured)))
+                    velocity=mix(velocity,limited,1-exp(-dt*72))
+                } else {velocity = .zero}
+                if missing {
+                    // Ease the error only. A fresh hand movement still
+                    // reaches the renderer immediately during recovery.
+                    let residual=point+velocity*min(dt,0.022)-target
+                    let error=length(residual)/max(width,1)
+                    correction=residual*smooth((error-0.08)/0.40)
+                    // Blend large discrepancies over several frames. The
+                    // lost interval itself must not advance the blend.
+                    window=min(0.158,0.038+0.017*error)
+                    recovery=min(dt,1/60)/window
+                } else if recovery<1 {
+                    recovery+=dt/window
+                }
+                point=target+correction*(1-smooth(recovery))
+                seen=t;missing=false;wrist=h.wrist;sample=target
+                patch=image.flatMap{PalmPatch($0,target,width,previous:patch)}
+                return
+            }
+            missing=true
+            guard seen != nil,age<=0.185 else {velocity = .zero;return}
+            // Keep momentum across a few missed frames. Fade to a hold
+            // quickly when the local texture cannot corroborate it.
+            let coast=1-smooth((age-0.045)/0.075)
+            let expected=point+velocity*dt
+            var next=point+velocity*(dt*coast)
+            if let image,let patch,let match=patch.match(image,expected,0.76*width),
+               distance(match,expected)<width*0.61,
+               distance(match,sample)<width*min(5.5,0.30+age*43) {
+                let step=match-point
+                if dot(step,velocity)>=0 || length(velocity)<width*3 {
+                    next=mix(expected,match,0.46)
+                    velocity=mix(velocity,step/max(dt,0.012),0.30)
+                }
+            }
+            let d=next-sample
+            next=sample+d*min(1,width*5.5/max(1,length(d)))
+            wrist+=next-point
+            point=next
+        }
+    }
+
+    private var left=Track(),right=Track()
+    mutating func sample(_ pair:DuoPair?,single:Hand?,time:Double,frame:CVPixelBuffer?)->(V,V) {
+        var l=pair?.left,r=pair?.right
+        if let h=single {
+            let a=left.cost(h),b=right.cost(h)
+            if a<3.5 && a+0.55<b {l=h}
+            if b<3.5 && b+0.55<a {r=h}
+        }
+        let locked=frame.flatMap{CVPixelBufferLockBaseAddress($0,.readOnly)==kCVReturnSuccess ? $0:nil}
+        defer {if let locked {CVPixelBufferUnlockBaseAddress(locked,.readOnly)}}
+        let image=locked.map(Pixels.init)
+        left.step(l,time,image)
+        right.step(r,time,image)
+        var a=left.point,b=right.point
+        // Never let two predicted palms reverse the direction of the arc.
+        if b.x<a.x {
+            if l != nil {b=a} else if r != nil {a=b}
+            else {a=(a+b)*0.5;b=a}
+        }
+        return (a,b)
+    }
+}

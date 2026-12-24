@@ -1,65 +1,70 @@
 # HardLight
 
-**Snowflake · macOS 0.5.21** — [Build and run the native app](native/README.md) on Apple silicon. Pinch to draw a snowflake, sweep your palm to grow a curved chain, then close your fist to shatter it. The browser demo below features Crystal mode.
+Spread your hands to draw a fan of cards. Turn one wrist and the cards twist along a curve between your palms. Close your right fist to shatter the fan.
 
-[**Try HardLight in your browser**](https://takisakura.github.io/HardLight/)
+HardLight is a real-time hand tracking and rendering project for Apple silicon. The Mac runs hand inference and draws the scene in Metal. For five of the seven modes, an iPhone supplies color and LiDAR depth over USB so your hands can pass in front of virtual objects.
 
-Pinch a thread of light between your fingers, stretch it into a triangle, then turn your wrists to fold it into a translucent blue crystal. Balance it on your palm and close your fist to make it disappear.
+**1.2.3 · macOS 14+**  [Install](docs/installation.md) · [Architecture](docs/architecture.md) · [Gesture guide](native/README.md) · [Try Crystal in a browser](https://takisakura.github.io/HardLight/)
 
-![A translucent cyan crystal with softly glowing edges in the HardLight preview](preview.png)
+![Cards turn from dark interlaced backs to silver faces as the fan opens along an arc](docs/media/cards.gif)
+
+*Cards in the native preview. This loop uses simulated hand poses and the Metal renderer.*
 
 ## Try it
 
-Open the [live demo](https://takisakura.github.io/HardLight/) in a recent desktop version of Chrome or Edge. The first load downloads about 24 MB, including the hand tracking model.
-
-- **Preview without a camera** — Select **Preview**. Drag to rotate the crystal and scroll to zoom. Use the timeline to study the gestures.
-- **Use your hands** — Select **Start camera** and allow camera access. Choose a camera in the side panel and keep both hands and wrists in view. Select **Stop camera** to release the camera.
-- **Run offline** — Choose **Code → Download ZIP**, extract it and open `HardLight.html`. The model and runtime are embedded in that file.
-
-## Gesture guide
-
-In the mirrored view, the hand on the right starts as **A** and the hand on the left as **B**. Select **Swap A / B** to swap roles. Press **Space** to restart.
-
-| Stage | What to do |
-| --- | --- |
-| Draw a thread | Pinch thumb and index finger on each hand. Keep B low and lift A. |
-| Stretch a face | Keep A pinched. Spread B’s thumb and index finger to move the two lower corners. |
-| Change grip | Pinch B again and bring the two pinches close together. Wait for the guide to advance. |
-| Weave | Move your hands apart. On each hand, use the thumb, middle finger and little finger to control three corners. |
-| Fold | Turn your wrists inward and bring your hands together. Interlace your fingers until the two cones lock into place. |
-| Hold and release | Open A and slowly move B away. Move or turn A to control the crystal. Close your fist to dismiss it. |
-
-## Camera and privacy
-
-MediaPipe processes video locally in your browser. HardLight requests video only and does not record or upload camera frames. It asks for 1080p at 60 fps when available and falls back to supported camera settings. Tracking tries the GPU first and can fall back to the CPU.
-
-If tracking jumps, enable **Hand skeleton** to inspect the landmarks. Keep your wrists in frame and avoid prolonged finger overlap. The camera panel shows input, detection and rendering rates separately. Live tracking requires Web Workers and WebAssembly SIMD.
-
-If the browser blocks the camera or worker when opening a local file, run the following command from the repository root and open [HardLight on localhost](http://localhost:8000/HardLight.html). On Windows, use `py` in place of `python3`. Use HTTPS when hosting remotely.
+- **Browser** — Open the [Crystal demo](https://takisakura.github.io/HardLight/) and select **Preview**. Drag to rotate, scroll to zoom, or use the timeline to inspect a gesture.
+- **Mac** — Build from source with Xcode installed. Select any mode to see its preview without granting camera access.
 
 ```sh
-python3 -m http.server 8000 --bind 127.0.0.1
+git clone https://github.com/TakiSakura/HardLight.git
+cd HardLight
+bash native/build.sh
+open native/build/HardLight.app
 ```
 
-## Build and test
+For your first live session, choose **Stack** and click **Start camera**. To try **Cards**, [install the iPhone companion](docs/installation.md#install-the-iphone-companion) first. The USB launcher currently selects exactly one paired iPhone 16 Pro Max.
 
-Edit the files in `src/`. Python 3 builds the standalone HTML, and Node.js 18 or later runs the simulated camera and gesture tests. No npm install is needed.
+## Seven native modes
 
-```sh
-python3 src/build.py
-node src/test-camera.cjs
-node src/test-tracking.cjs
+| Mode | Live input | Gesture |
+| --- | --- | --- |
+| Stack | Mac camera | Tilt both hands to bow a row of snowflakes. |
+| Duo | Mac camera | Carry one end of a chain and pull the other to change its length. |
+| Crystal | iPhone RGB-D | Stretch a thread into panels, fold them together and balance the crystal on one palm. |
+| Snowflake | iPhone RGB-D | Catch a flake and sweep it into an arc anchored around your body. |
+| Spatial | iPhone RGB-D | Steer both ends of a 3D snowflake curve with your palms. |
+| Cards | iPhone RGB-D | Spread 3–18 cards. The outer cards follow your fingers and the inner cards interpolate between them. |
+| Spin | iPhone RGB-D | Twist your wrist to accelerate a hovering snowflake, then let it coast. |
+
+## System architecture
+
+```mermaid
+flowchart TD
+    A["iPhone · ARKit color + scene depth"] -->|USB| B["Mac · RGB-D receiver"]
+    C["Mac camera · AVFoundation"] --> D["Vision + Core ML · 21 landmarks per hand"]
+    B -->|Color| D
+    B -->|Depth, confidence, intrinsics| E["3D palm pose and contact"]
+    D --> E
+    D -->|Stack and Duo| F["Gesture state and geometry"]
+    E -->|Five spatial modes| F
+    F --> G["Metal · geometry, occlusion and glow"]
+    B -->|Depth and video| G
+    C -->|Video| G
+    G --> H["Mirrored live view"]
 ```
 
-The build overwrites `HardLight.html`. Commit the rebuilt file with your source changes. GitHub Pages serves the root of `main`, where `index.html` opens the standalone demo.
+A small change in wrist angle can move the middle of a long fan by several centimeters. Cards filters the bend separately from the endpoints so the fan can stay steady while the outer cards follow your hands. The [technical guide](docs/architecture.md) traces a frame from capture to display and explains where this approach can fail.
 
-| Files in `src/` | Purpose |
+## Explore the project
+
+| Guide | Contents |
 | --- | --- |
-| `template.html`, `camera.css`, `panel` | Preview, controls and camera panel |
-| `capture.js`, `worker.js` | Frame capture, scheduling and inference |
-| `camera.js`, `contacts.js` | Hand assignment, gesture transitions, fingertip stabilization and recovery |
-| `prism.js`, `optics.js` | Crystal facets, edge glow and finger occlusion |
+| [Installation](docs/installation.md) | Mac build, iPhone signing, USB pairing and troubleshooting |
+| [Technical guide](docs/architecture.md) | Frame layout, tracking, pose estimation, occlusion and tests |
+| [Native guide](native/README.md) | Gestures, shortcuts, performance counters and [version history](native/README.md#version-history) |
+| [Web guide](docs/web.md) | Standalone Crystal build, camera permissions and browser tests |
+| [Snowflake development log](docs/snowflake.md) | How the chain interaction evolved across 22 builds |
 
-## Third-party components
+## Model and runtime credits
 
-HardLight bundles Google MediaPipe Tasks Vision 0.10.22-rc.20250304 and the hand landmark model in `src/hand.task`. See the [runtime package metadata](src/package/package.json) and [Apache License 2.0](src/LICENSE).
+The browser demo includes Google MediaPipe Tasks Vision and its hand landmark model. The Mac app uses a [Core ML conversion](native/convert.py) of the bundled landmark model. See the [runtime metadata](src/package/package.json) and [Apache 2.0 license for these components](src/LICENSE).

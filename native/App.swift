@@ -4,6 +4,13 @@ import AVFoundation
 
 final class Display:NSObject,MTKViewDelegate {
     let engine:Renderer
+    var spatialEngine:Renderer?
+    // Use the real strip shader for the Snowflake and Spin previews, with
+    // synthetic geometry only. This never opens a camera or USB session.
+    private lazy var snowDemo:Renderer? = {
+        guard let shader=Bundle.main.resourceURL?.appendingPathComponent("Light.metal") else{return nil}
+        return try? Renderer(engine.device,shader,spatial:true)
+    }()
     weak var viewport:MTKView?
     var scene:Scene? {
         didSet {
@@ -24,14 +31,21 @@ final class Display:NSObject,MTKViewDelegate {
     func draw(in view:MTKView) {
         guard scene==nil || changed,let target=view.currentDrawable else {return}
         changed=false
-        var current=scene ?? Scene.preview(ProcessInfo.processInfo.systemUptime-previewStart,mode)
+        let elapsed=ProcessInfo.processInfo.systemUptime-previewStart
+        let demo=scene==nil && (mode == .snow || mode == .spin) ? snowDemo:nil
+        var current:Scene
+        if let scene {current=scene}
+        else if demo != nil {current=mode == .spin ? SpinPreview.scene(elapsed):SnowPreview.scene(elapsed)}
+        else {current=Scene.preview(elapsed,mode)}
         if !occlude {current.fingers=[]}
         if let rates,scene != nil {
             target.addPresentedHandler { drawable in
                 if drawable.presentedTime>0 {rates.present()}
             }
         }
-        let cmd=engine.render(current,to:target.texture,drawable:target)
+        // The regular engine never receives USB frames or LiDAR textures.
+        let selected=demo ?? ((mode.usesLiDAR && scene != nil) ? (spatialEngine ?? engine):engine)
+        let cmd=selected.render(current,to:target.texture,drawable:target)
         if !presented && CommandLine.arguments.contains("--smoke-test") {
             cmd?.waitUntilCompleted()
             presented=cmd?.status == .completed
@@ -49,30 +63,193 @@ struct Viewport:NSViewRepresentable {
     }
     func updateNSView(_ view:MTKView,context:Context){}
 }
+private extension SnowPhase {
+    var spinTitle:String {
+        switch self {
+        case .sweep: return "Hold"
+        case .chain: return "Spin"
+        default: return title
+        }
+    }
+}
+
+// Count hand contact separately from rotation. Coasting still contributes
+// to the angle during a short tracking gap. Each catch starts at zero.
+private struct SpinStats {
+    private var counts=Array(repeating:0,count:SnowPhase.allCases.count)
+    private var held=0,masked=0,reverseFrames=0
+    private var peak:Float=0,previous:Float=0
+    private var total:Double=0
+    mutating func record(_ frame:SpatialFrame,_ phase:SnowPhase) {
+        counts[phase.rawValue]+=1
+        guard phase == .sweep || phase == .chain else {previous=0;return}
+        if !frame.lost,frame.hands>0,!frame.scene.ice.isEmpty {
+            held+=1
+            if frame.masked {masked+=1}
+        }
+        guard frame.spinAngle.isFinite,frame.spinSpeed.isFinite else {return}
+        peak=max(peak,frame.spinSpeed)
+        let delta=previous-frame.spinAngle
+        if delta<0 || frame.spinSpeed<0 {reverseFrames+=1}
+        total+=Double(max(0,delta))
+        previous=frame.spinAngle
+    }
+    var summary:String {
+        let stages=SnowPhase.allCases.map{"\($0.spinTitle) \(counts[$0.rawValue])"}.joined(separator:"  ")
+        let rotation=String(format:"peak counterclockwise %.2f rad/s  total %.1f°",peak,total*180/Double.pi)
+        return "\(stages)  tracked holds \(held)  masked \(masked)  reverse frames \(reverseFrames)  \(rotation)"
+    }
+}
+
 @MainActor final class Studio:ObservableObject {
     let camera=Camera()
+    private var spatial:SpatialSession?
+    let inset=DepthInset()
+    @Published var spatialOptions=SpatialOptions() {
+        didSet {spatial?.configure(spatialOptions)}
+    }
+    @Published var diagram=true
+    @Published var spatialStage=0
+    private var diagramTime:Double = -1
+    private var testFrames=0,testCurves=0,testMasked=0
+    private let cardsTest=CommandLine.arguments.contains("--cards-test")
+    private var cardFrames=0,cardMasks=0,cardMax=0
+    private var cardRun=0,cardPrevious=0,cardStableMin:Int?
+    private var cardWindow=[(time:Double,count:Int)]()
+    private var cardPull=0,cardClose=0
+    private var cardCounts:String {
+        let low=cardStableMin.map {String($0)} ?? "n/a"
+        return "Cards delivered \(testFrames)  fan frames \(cardFrames)  depth-masked fan frames \(cardMasks)  max cards \(cardMax)  stable min (6 frames) \(low)  peak change within 100 ms +\(cardPull) / -\(cardClose)"
+    }
+    private let crystalTest=CommandLine.arguments.contains("--crystal-test")
+    private let snowTest=CommandLine.arguments.contains("--snow-test")
+    private let spinTest=CommandLine.arguments.contains("--spin-test")
+    private var spinStats=SpinStats()
+    @Published var torsoReady=false
+    @Published var snowDiagram=false
+    private var chainFrames=0,bodyFrames=0,chainMask=0,chainBody=0,maxFlakes=0
+    private var maxTravel:Float=0,maxDepth:Float=0
+    private var testGuide=[XYZ]()
+    private var fixedChecks=0,axisChanges=0
+    private var turns=0,turnFrames=0,turnMasks=0,turnComplete=0
+    private var axisAtPickup=0,axisFrames=0
+    private var turning=false
+    private var snowCounts:String {
+        "Body \(bodyFrames) Chain \(chainFrames) fixed \(chainBody) compared \(fixedChecks) axis changes \(axisChanges) turns/complete \(turns)/\(turnComplete) turn frames/masked \(turnFrames)/\(turnMasks) axis at pickup \(axisAtPickup) axis frames \(axisFrames) masked \(chainMask) max flakes \(maxFlakes) travel/depth cm \(Int(maxTravel*100)) / \(Int(maxDepth*100))"
+    }
+    private var spatialTest:Bool {cardsTest || snowTest || spinTest || crystalTest || CommandLine.arguments.contains("--spatial-test")}
+    private var testStages=Set<Int>(),testTwo=0,testContact=0
+    private var foldFrames=0,foldDepth=0,foldHands=0,foldPaired=0
+    func resize(_ amount:Int) {
+        spatialOptions.size=max(80,min(150,spatialOptions.size+amount))
+    }
+    func bend(_ amount:Float) {
+        spatialOptions.arc=min(2.5,max(0,spatialOptions.arc+amount))
+    }
     let display:Display?
     @Published var status="Preparing tracking…"
     @Published var ready=false
     @Published var active=false
     @Published var mode=Mode.crystal {
         didSet {
+            if oldValue.usesLiDAR != mode.usesLiDAR {
+                stop(mode.usesLiDAR ? "Connect an unlocked iPhone by USB":"RGB camera ready")
+                if !mode.usesLiDAR {refresh()}
+            }
             display?.mode=mode
             display?.previewStart=ProcessInfo.processInfo.systemUptime
             reset()
         }
     }
     @Published var phase=SnowPhase.pinch
-    var labels:[String] {mode == .snow ? SnowPhase.allCases.map{$0.title}:Stage.allCases.map{$0.title}}
-    var step:Int {mode == .snow ? phase.rawValue:stage.rawValue}
+    var labels:[String] {
+        if mode.isSpatialPair {return ["USB","Show palms","Spread",mode == .cards ? "Fan":"Spatial","Shatter"]}
+        if mode == .spin {return SnowPhase.allCases.map{$0.spinTitle}}
+        guard mode.isSnow else {return Stage.allCases.map{$0.title}}
+        return SnowPhase.allCases.map { phase in
+            if mode == .stack && phase == .sweep {return "Pull"}
+            if mode == .stack && phase == .chain {return "Stack"}
+            return phase.title
+        }
+    }
+    var step:Int {mode.isSpatialPair ? spatialStage:(mode.isSnow ? phase.rawValue:stage.rawValue)}
     var instruction:String {
-        if active {return mode == .snow ? phase.tip:stage.tip}
-        return mode == .snow ? "Start the camera, pinch with both hands and pull apart to grow a snowflake.":"Start the camera and pinch with both hands to draw a thread of light."
+        if mode.usesLiDAR {
+            if mode == .cards && !active {return "Choose Start USB, then spread your palms to add cards."}
+            if mode == .spin && !active {return "Choose Start USB. Pinch and pull with both hands, then hold an open hand under the flake."}
+            guard active else{return "Connect your iPhone 16 Pro Max by USB, unlock it and choose Start USB."}
+            if spatialStage==0 {return "Keep HardLight Test open on the iPhone. The rear camera takes a few seconds to start."}
+            if mode == .crystal {return stage.tip}
+            if mode == .spin {
+                switch phase {
+                case .bloom: return "Release both pinches. Open one hand and lower it slightly to leave room above your fingertips."
+                case .sweep: return "Turn your palm away and back. Both twists spin the flake counterclockwise as seen from above."
+                case .chain: return "Twist again to keep it spinning longer. Hold still to let it coast or make a fist to shatter."
+                default: return phase.tip
+                }
+            }
+            if mode == .snow {
+                if !torsoReady && (phase == .sweep || phase == .chain) {return "Keep both shoulders and your upper chest in the frame to anchor the curve."}
+                if phase == .chain {return "Slide your palm sideways to extend or retract. Pause and make a fist to shatter."}
+                return phase.tip
+            }
+            if mode == .cards {
+                switch spatialStage {
+                case 3: return "Spread your hands for more cards or bring them together for fewer. Make a right fist to shatter."
+                case 4: return "Open both hands to start a new fan."
+                default: return "Face both palms toward the camera and pull apart to add cards."
+                }
+            }
+            if spatialStage==4 {return "Open both palms again to start a new row."}
+            return spatialStage==3 ? "Turn either palm to bend the row. Make a right fist to shatter." : "Open both palms toward the camera, keep wrists visible and spread your hands apart."
+        }
+        if mode.isPairSnow && active {
+            switch phase {
+            case .bloom: return "Hold the flake with your open left palm. Keep your right hand in view."
+            case .sweep where mode == .stack: return "Open your right palm beside the flake and pull right to grow the stack."
+            case .sweep: return "Open your right palm near the flake, then pull to the right."
+            case .chain where mode == .stack: return "Keep palms parallel for a straight row. Tilt either hand outward to bend its side. Pause and make a right fist to shatter."
+            case .chain: return "Move both palms to steer. Pull back to retract. Close your right fist to shatter."
+            default: return phase.tip
+            }
+        }
+        if active {return mode.isSnow ? phase.tip:stage.tip}
+        return mode.isSnow ? "Start the camera, pinch with both hands and pull apart to grow a snowflake.":"Start the camera and pinch with both hands to draw a thread of light."
     }
     var hint:String {
-        if lost && mode == .snow {return phase == .pinch || phase == .draw ? "Keep both pinches in view.":"Bring an open hand back to the snowflake."}
+        if mode == .spin {
+            if active && lost && phase != .burst {
+                if phase == .pinch || phase == .draw {return "Keep both wrists and pinches in view."}
+                return phase == .bloom ? "Show either open hand.":"Bring the same hand back into view."
+            }
+            if active && (phase == .sweep || phase == .chain) {
+                return "The flake stays centered above your fingertips. Its axis stays vertical on screen as you tilt your wrist."
+            }
+            return "USB + LiDAR   ·   T tracking   ·   O occlusion   ·   Space resets"
+        }
+        if mode == .crystal {
+            if active && lost && stage != .done {
+                return stage == .transfer || stage == .hold ? "Bring the leading palm back into view.":"Keep both wrists and fingers in view."
+            }
+            let lead=swapped ? "Left":"Right"
+            return lead+" leads   ·   Space resets   ·   T tracking   ·   O hand occlusion   ·   USB + LiDAR"
+        }
+        if mode == .snow {
+            if active && lost && phase != .burst {
+                return phase == .draw || phase == .pinch ? "Show both wrists and pinches.":"Bring the controlling palm back into view."
+            }
+            let anchor=active ? (snowDiagram ? "Arc locked":torsoReady ? "Torso ready":"Show shoulders"):"USB + LiDAR"
+            return anchor+"   ·   D top view   ·   T tracking   ·   O occlusion   ·   Space resets"
+        }
+        if mode.usesLiDAR {return "Space resets   ·   [ ] size   ·   ← → bend   ·   D top view   ·   T tracking   ·   O occlusion"}
+        if mode == .stack && !active {return "RGB only   ·   Use Spatial for USB + LiDAR   ·   No recording"}
+        if mode.isPairSnow {
+            return lost ? "Show both wrists, left hand on the left and right hand on the right." :
+                "Left holds · Right pulls · Space to reset · No recording"
+        }
+        if lost && mode.isSnow {return phase == .pinch || phase == .draw ? "Keep both pinches in view.":"Bring an open hand back to the snowflake."}
         if lost && stage != .done {return stage == .hold || stage == .transfer ? "Bring your palm back into view.":"Keep both hands and wrists in view."}
-        let hand=mode == .snow ? "Either hand can catch the snowflake.":"Lead on the \(swapped ? "left":"right") of the mirrored view."
+        let hand=mode.isSnow ? "Either hand can catch the snowflake.":"Lead on the \(swapped ? "left":"right") of the mirrored view."
         return hand+"   ·   Space to reset.   ·   No recording."
     }
     @Published var stage=Stage.pinch
@@ -94,6 +271,7 @@ struct Viewport:NSViewRepresentable {
             camera.warm(device,resources.appendingPathComponent("Landmarks.mlmodelc")) { error in
                 DispatchQueue.main.async {
                     self.ready=error==nil
+                    if self.spatialTest && self.ready {self.start();return}
                     if self.testing && self.ready {self.start();return}
                     if CommandLine.arguments.contains("--smoke-test") {
                         DispatchQueue.main.asyncAfter(deadline:.now()+0.6) {
@@ -108,9 +286,18 @@ struct Viewport:NSViewRepresentable {
         }catch {display=nil;status=error.localizedDescription}
     }
     private func configurePreview() {
-        if CommandLine.arguments.contains("--snow-preview") {mode = .snow}
+        if spinTest || CommandLine.arguments.contains("--spin-preview") {mode = .spin}
+        else if snowTest {mode = .snow}
+        else if crystalTest {mode = .crystal}
+        else if cardsTest || CommandLine.arguments.contains("--cards-preview") {mode = .cards}
+        else if spatialTest || CommandLine.arguments.contains("--spatial-preview") {mode = .spatial}
+        else if CommandLine.arguments.contains("--crystal-preview") {mode = .crystal}
+        else if CommandLine.arguments.contains("--snow-preview") {mode = .snow}
+        else if CommandLine.arguments.contains("--duo-preview") {mode = .duo}
+        else {mode = .stack}
     }
     var modeInfo:String {
+        if mode.usesLiDAR {return "USB   ·   1920 × 1440 RGB + 256 × 192 LiDAR   ·   60 FPS"}
         guard let device=devices.first(where:{$0.uniqueID==selected}),
               let (_,mode)=CaptureMode.best(device) else { return "Target 120 FPS" }
         return String(format:"Target 120 FPS   ·   Camera mode %d × %d @ %.1f FPS",mode.width,mode.height,mode.fps)
@@ -122,13 +309,185 @@ struct Viewport:NSViewRepresentable {
     func stop(_ message:String="On-device tracking ready"){
         if testing {print(message);fflush(stdout)}
         timer?.invalidate();timer=nil;display?.rates=nil
+        spatial?.stop();spatial=nil;display?.spatialEngine=nil
+        torsoReady=false;snowDiagram=false
+        spatialStage=0;diagramTime = -1;inset.update([],"")
         token+=1;camera.stop();display?.scene=nil;active=false;lost=false;stage = .pinch;phase = .pinch;display?.previewStart=ProcessInfo.processInfo.systemUptime;status=message
     }
-    func reset(){stage = .pinch;phase = .pinch;lost=false;camera.reset(swapped,mode)}
+    func reset(){
+        stage = .pinch;phase = .pinch;lost=false
+        if mode.usesLiDAR {
+            torsoReady=false;snowDiagram=false
+            spatialOptions.mode=mode;spatialOptions.swapped=swapped
+            spatial?.reset();spatialStage=active && display?.scene != nil ? 1:0
+            display?.scene=nil;inset.update([],"")
+        } else {camera.reset(swapped,mode)}
+    }
+    private func startSpatial(_ ticket:Int) {
+        guard let display,let resources=Bundle.main.resourceURL else{stop(StartError.unsupported.localizedDescription);return}
+        spatialOptions.mode=mode;spatialOptions.swapped=swapped
+        let session=SpatialSession()
+        spatial=session
+        display.rates=session.rates
+        status="Waiting for wired iPhone…"
+        spatialStage=0;diagramTime = -1
+        timer=Timer.scheduledTimer(withTimeInterval:1,repeats:true) { [weak self] _ in
+            DispatchQueue.main.async {
+                guard let self,self.token==ticket,self.spatialStage>0,let (text,_)=self.spatial?.rates.read() else {return}
+                self.status=text
+                if self.spatialTest {print(text);fflush(stdout)}
+            }
+        }
+        session.start(display.engine.device,resources,spatialOptions,deliver:{ [weak self] frame,engine in
+            guard let self,self.token==ticket,self.mode.usesLiDAR else{return}
+            // USB sessions survive a mode change. Reject the old mode's
+            // queued frames before updating masks, counters or the inset.
+            guard frame.cards == (self.mode == .cards),
+                  frame.spin == (self.mode == .spin),
+                  (frame.crystalStage != nil) == (self.mode == .crystal),
+                  (frame.snowPhase != nil) == (self.mode == .snow || self.mode == .spin) else{return}
+            if self.spatialStage==0 {
+                self.status="USB connected   ·   RGB + LiDAR"
+                if self.spatialTest {
+                    // Exercise real source teardown by changing to the RGB mode.
+                    let seconds:Double=self.snowTest ? 60:((self.crystalTest || self.spinTest) ? 45:30)
+                    DispatchQueue.main.asyncAfter(deadline:.now()+seconds) { [weak self] in
+                        guard let self,self.token==ticket else{return}
+                        self.mode = .stack
+                        precondition(self.spatial==nil && !self.active && display.spatialEngine==nil && display.scene==nil)
+                        if self.crystalTest {print("Fold frames",self.foldFrames,"paired",self.foldPaired,"depth",self.foldDepth,"hand mask",self.foldHands)}
+                        if self.snowTest {print(self.snowCounts)}
+                        if self.spinTest {print("Spin",self.testFrames,self.spinStats.summary)}
+                        if self.cardsTest {print(self.cardCounts)}
+                        print("USB test delivered",self.testFrames,"frames, geometry",self.testCurves,"masked",self.testMasked,"two hands",self.testTwo,"depth joints",self.testContact,"stages",self.testStages.sorted(),". Returned to Stack RGB with no USB session.")
+                        fflush(stdout)
+                        DispatchQueue.main.asyncAfter(deadline:.now()+0.6){NSApp.terminate(nil)}
+                    }
+                }
+            }
+            if self.spatialTest {
+                self.testFrames+=1
+                if !frame.controls.isEmpty || !frame.scene.facetDepth.isEmpty || !frame.scene.snowMesh.isEmpty {self.testCurves+=1}
+                if frame.hands==2 {self.testTwo+=1}
+                if frame.cards {
+                    self.testStages.insert(frame.stage)
+                    let count=frame.stage==3 ? frame.scene.ice.filter({$0.isCard}).count:0
+                    if count>0 {
+                        self.cardFrames+=1
+                        if frame.masked {self.cardMasks+=1}
+                        self.cardMax=max(self.cardMax,count)
+                    }
+                    // Ignore the transient first card, short dropouts and predicted holds.
+                    if count>0 && frame.hands==2 && frame.pose != "Hold" {
+                        self.cardRun=count==self.cardPrevious ? self.cardRun+1:1
+                        if self.cardRun==6 {self.cardStableMin=min(self.cardStableMin ?? count,count)}
+                        let now=frame.captureTime
+                        if let last=self.cardWindow.last,now<=last.time || now-last.time>0.050 {
+                            self.cardWindow.removeAll(keepingCapacity:true)
+                        }
+                        self.cardWindow.removeAll{now-$0.time>0.100}
+                        for sample in self.cardWindow {
+                            self.cardPull=max(self.cardPull,count-sample.count)
+                            self.cardClose=max(self.cardClose,sample.count-count)
+                        }
+                        self.cardWindow.append((now,count))
+                    } else {
+                        self.cardRun=0
+                        self.cardWindow.removeAll(keepingCapacity:true)
+                    }
+                    self.cardPrevious=count
+                    if self.testFrames%300==0 {print(self.cardCounts);fflush(stdout)}
+                }
+                if let stage=frame.crystalStage {self.testStages.insert(stage.rawValue)}
+                if frame.spin,let phase=frame.snowPhase {
+                    self.testStages.insert(phase.rawValue)
+                    self.spinStats.record(frame,phase)
+                    if self.testFrames%180==0 {print("Spin",self.testFrames,self.spinStats.summary);fflush(stdout)}
+                } else if let phase=frame.snowPhase {
+                    self.testStages.insert(phase.rawValue)
+                    if frame.pose=="Torso" {self.bodyFrames+=1}
+                    let hasAxis=frame.scene.ice.contains{$0.style.w == -2}
+                    if frame.snowTransition {
+                        if !self.turning {
+                            self.turns+=1
+                            if hasAxis {self.axisAtPickup+=1}
+                        }
+                        if hasAxis {self.axisFrames+=1}
+                        self.turnFrames+=1
+                        if frame.masked {self.turnMasks+=1}
+                    } else if self.turning && phase == .chain {self.turnComplete+=1}
+                    self.turning=frame.snowTransition
+                    if phase != .chain {self.testGuide=[]}
+                    if phase == .chain {
+                        self.chainFrames+=1
+                        if frame.pose=="Fixed" {
+                            self.chainBody+=1
+                            if self.testGuide.isEmpty {self.testGuide=frame.snowGuide}
+                            else {
+                                self.fixedChecks+=1
+                                if self.testGuide != frame.snowGuide {self.axisChanges+=1}
+                            }
+                        }
+                        if frame.masked {self.chainMask+=1}
+                        self.maxFlakes=max(self.maxFlakes,frame.scene.snowMesh.count/110-(hasAxis ? 1:0))
+                        self.maxTravel=max(self.maxTravel,frame.snowTravel)
+                        let z=frame.controls.dropFirst(3).map{$0.z}
+                        if let high=z.max(),let low=z.min() {self.maxDepth=max(self.maxDepth,high-low)}
+                    }
+                    if self.testFrames%180==0 {print("Snow",self.testFrames,phase.title,self.snowCounts);fflush(stdout)}
+                }
+                if frame.crystalStage == .fold {
+                    self.foldFrames+=1
+                    if frame.masked {self.foldDepth+=1}
+                    if frame.masked && frame.shield != nil {self.foldHands+=1}
+                    if frame.hands==2 {self.foldPaired+=1}
+                }
+                self.testContact+=frame.measuredJoints
+                if !self.snowTest && !self.spinTest && !self.cardsTest && self.testFrames%300==0 {print("USB frames",self.testFrames,"paired hands",self.testTwo,"depth-masked",self.testMasked,"stages",self.testStages.sorted(),"Fold frames/depth/hand-mask",self.foldFrames,self.foldDepth,self.foldHands);fflush(stdout)}
+                if frame.masked {self.testMasked+=1}
+            }
+            if let phase=frame.snowPhase {
+                if self.phase != phase {self.phase=phase}
+                if !frame.spin {
+                    let calibrated=frame.pose=="Torso" || frame.pose=="Fixed"
+                    if self.torsoReady != calibrated {self.torsoReady=calibrated}
+                    if self.snowDiagram != (frame.controls.count>=6) {
+                        self.snowDiagram=frame.controls.count>=6
+                        if self.snowDiagram {self.diagramTime = -1}
+                    }
+                }
+                if self.lost != frame.lost {self.lost=frame.lost}
+            }
+            if let current=frame.crystalStage {
+                if self.stage != current {self.stage=current}
+                if self.lost != frame.lost {self.lost=frame.lost}
+            }
+            if self.spatialStage != frame.stage {self.spatialStage=frame.stage}
+            display.spatialEngine=engine
+            frame.upload(to:engine)
+            display.scene=frame.scene
+            let now=ProcessInfo.processInfo.systemUptime
+            if self.mode.isSpatialPair || self.mode == .snow,self.diagram,now-self.diagramTime>0.031 {
+                self.inset.update(frame.controls,frame.pose,frame.snowGuide,frame.snowProgress)
+                self.diagramTime=now
+            }
+        },ended:{ [weak self] message in
+            guard let self,self.token==ticket else{return}
+            self.stop(message)
+            if self.spatialTest {print(message);fflush(stdout);exit(3)}
+        })
+        DispatchQueue.main.asyncAfter(deadline:.now()+25) { [weak self] in
+            guard let self,self.token==ticket,self.spatialStage==0 else{return}
+            self.stop("No USB frames. Unlock the iPhone and check HardLight Test.")
+            if self.spatialTest {print(self.status);fflush(stdout);exit(4)}
+        }
+    }
     func start(){
+        guard ready,!active else{return}
         token+=1
         let ticket=token
         active=true;status="Starting camera…";stage = .pinch;lost=false
+        if mode.usesLiDAR {startSpatial(ticket);return}
         AVCaptureDevice.requestAccess(for:.video){ allowed in
             DispatchQueue.main.async {
                 guard ticket==self.token else {return}
@@ -136,7 +495,7 @@ struct Viewport:NSViewRepresentable {
                 self.refresh()
                 let metrics=LiveRates()
                 self.display?.rates=metrics
-                self.timer=Timer.scheduledTimer(withTimeInterval:1,repeats:true) { [weak self] _ in
+                self.timer=Timer.scheduledTimer(withTimeInterval:1,repeats:true) { [weak self=self] _ in
                     DispatchQueue.main.async {
                         guard let self,self.token==ticket,let (text,_)=metrics.read() else {return}
                         self.status=text
@@ -171,41 +530,93 @@ struct Viewport:NSViewRepresentable {
     }
 }
 
-private let ice=Color(red:0.41,green:0.86,blue:1)
+struct TopView:NSViewRepresentable {
+    let inset:DepthInset
+    func makeNSView(context:Context)->DepthInset {inset}
+    func updateNSView(_ view:DepthInset,context:Context){}
+}
+
+struct SpatialControls:View {
+    @ObservedObject var app:Studio
+    var body:some View {
+        HStack(spacing:10) {
+            Toggle("Top view",isOn:$app.diagram).keyboardShortcut("d",modifiers:[])
+            Toggle("Fast follow",isOn:$app.spatialOptions.rapid).keyboardShortcut("t",modifiers:[])
+            Spacer()
+            Text("Bend").foregroundStyle(.secondary)
+            Button {app.bend(-0.25)} label:{Image(systemName:"chevron.left")}.keyboardShortcut(.leftArrow,modifiers:[])
+            Text(String(format:"%.2f×",app.spatialOptions.arc)).monospacedDigit().frame(width:48)
+            Button {app.bend(0.25)} label:{Image(systemName:"chevron.right")}.keyboardShortcut(.rightArrow,modifiers:[])
+            Divider().frame(height:14)
+            Text("Size").foregroundStyle(.secondary)
+            Button {app.resize(-5)} label:{Image(systemName:"minus")}.keyboardShortcut("[",modifiers:[])
+            Text("\(app.spatialOptions.size)%").monospacedDigit().frame(width:44)
+            Button {app.resize(5)} label:{Image(systemName:"plus")}.keyboardShortcut("]",modifiers:[])
+        }.toggleStyle(.switch).controlSize(.small).font(.callout)
+    }
+}
+
 struct StudioView:View {
     @StateObject private var app=Studio()
+    private var ice:Color {
+        app.mode.usesLiDAR ? Color(red:0.37,green:0.95,blue:0.79):app.mode == .stack ? Color(red:0.76,green:0.71,blue:1):Color(red:0.41,green:0.86,blue:1)
+    }
     var body:some View {
         VStack(spacing:0) {
-            HStack(spacing:14){
-                Image(systemName:"diamond.tophalf.filled").font(.title).foregroundStyle(ice)
-                Text("HardLight").font(.system(size:20,weight:.semibold))
+            GeometryReader { bounds in
+              let compact=bounds.size.width<1170
+              HStack(spacing:compact ? 7:10) {
+                if app.mode.usesLiDAR || bounds.size.width>=1020 {
+                    Image(systemName:"diamond.tophalf.filled").font(.title).foregroundStyle(ice)
+                }
+                if !compact {Text("HardLight").font(.system(size:20,weight:.semibold))}
                 Picker("Mode",selection:$app.mode) {
                     ForEach(Mode.allCases,id:\.self) {mode in Text(mode.rawValue).tag(mode)}
-                }.labelsHidden().pickerStyle(.segmented).frame(width:196).help("Switch mode and reset the gesture")
-                Spacer()
-                Toggle("Finger occlusion",isOn:$app.occlude).toggleStyle(.switch).controlSize(.small)
-                if !app.devices.isEmpty {
+                }.labelsHidden().pickerStyle(.segmented)
+                 .controlSize(compact ? .small:.regular)
+                 .frame(width:compact ? 478:532)
+                 .help("Stack and Duo use RGB. Crystal, Snowflake, Spatial, Cards and Spin use iPhone RGB + LiDAR over USB.")
+                Spacer(minLength:0)
+                if app.mode.usesLiDAR {
+                    Toggle("Depth occlusion",isOn:$app.spatialOptions.occlude)
+                        .toggleStyle(.switch).controlSize(.small).keyboardShortcut("o",modifiers:[])
+                    if !compact {Label("iPhone USB",systemImage:"cable.connector").foregroundStyle(.secondary)}
+                } else {
+                  Toggle("Finger occlusion",isOn:$app.occlude).toggleStyle(.switch).controlSize(.small)
+                  if !app.devices.isEmpty {
                     Picker("Camera",selection:$app.selected){
                         ForEach(app.devices,id:\.uniqueID){ item in Text(item.localizedName).tag(item.uniqueID) }
-                    }.labelsHidden().frame(maxWidth:220).disabled(app.active)
+                    }.labelsHidden().lineLimit(1).truncationMode(.middle)
+                     .frame(minWidth:108,idealWidth:compact ? 130:180,maxWidth:compact ? 146:194).disabled(app.active)
+                     .help(app.devices.first(where:{$0.uniqueID==app.selected})?.localizedName ?? "Camera")
                 }
                 Button {app.refresh()} label:{Image(systemName:"arrow.clockwise")}.disabled(app.active).help("Refresh cameras")
-                Button(app.active ? "Stop camera":"Start camera"){
+                }
+                Button(app.mode.usesLiDAR ? (app.active ? "Stop USB":"Start USB"):(app.active ? "Stop camera":"Start camera")){
                     if app.active {app.stop()} else {app.start()}
                 }.buttonStyle(.borderedProminent).tint(app.active ? .gray:ice).controlSize(.large).disabled(!app.ready)
-            }.padding(.horizontal,24).frame(height:66)
+              }.padding(.horizontal,compact ? 16:24).frame(maxWidth:.infinity,maxHeight:.infinity)
+            }.frame(height:66)
             Divider()
             ZStack(alignment:.topLeading) {
                 if let display=app.display {Viewport(display:display)}
                 VStack(alignment:.leading,spacing:7) {
-                    Text(app.active ? "LIVE   /   MIRRORED":"PREVIEW   /   METAL").tracking(1.4).foregroundStyle(ice)
+                    Text(app.active ? (app.mode.usesLiDAR ? "LIVE   /   USB + LiDAR":app.mode == .stack ? "LIVE   /   STACK · RGB ONLY":"LIVE   /   MIRRORED"):"PREVIEW   /   METAL").tracking(1.4).foregroundStyle(ice)
                     if !app.active {Text(app.modeInfo)}
                     Text(app.status).foregroundStyle(.white.opacity(0.8))
                 }.font(.system(size:12,weight:.medium,design:.monospaced))
                  .padding(12).background(.black.opacity(0.44),in:RoundedRectangle(cornerRadius:9)).padding(20)
             }.frame(maxWidth:.infinity,maxHeight:.infinity)
+            .overlay(alignment:.topTrailing) {
+                if (app.mode.isSpatialPair || app.mode == .snow) && app.active && app.diagram {
+                    TopView(inset:app.inset).frame(width:248,height:136).padding(20).allowsHitTesting(false)
+                        .opacity(app.mode == .snow && !app.snowDiagram ? 0:1)
+                        .animation(app.snowDiagram ? .easeOut(duration:0.09):nil,value:app.snowDiagram)
+                }
+            }
             Divider()
             VStack(alignment:.leading,spacing:13) {
+                if app.mode.isSpatialPair {SpatialControls(app:app)}
                 HStack(spacing:8){
                     ForEach(Array(app.labels.enumerated()),id:\.offset){ i,label in
                         VStack(alignment:.leading,spacing:6){
@@ -222,7 +633,16 @@ struct StudioView:View {
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    if app.mode == .crystal {Button("Swap hands"){app.swapped.toggle();app.reset()}}
+                    if app.mode == .snow {
+                        Toggle("Top view",isOn:$app.diagram).toggleStyle(.switch).controlSize(.small).keyboardShortcut("d",modifiers:[])
+                    }
+                    if app.mode == .crystal || app.mode == .snow || app.mode == .spin {
+                        Toggle("Fast follow",isOn:$app.spatialOptions.rapid).toggleStyle(.switch)
+                            .controlSize(.small).keyboardShortcut("t",modifiers:[])
+                    }
+                    if app.mode == .crystal {
+                        Button("Swap hands"){app.swapped.toggle();app.reset()}
+                    }
                     Button("Reset"){app.reset()}.keyboardShortcut(.space,modifiers:[]).disabled(!app.active)
                 }
             }.padding(.horizontal,24).padding(.vertical,19)
@@ -230,7 +650,7 @@ struct StudioView:View {
          .preferredColorScheme(.dark).frame(minWidth:980,minHeight:610)
          .onDisappear {app.stop()}
          .onReceive(NotificationCenter.default.publisher(for:AVCaptureDevice.wasDisconnectedNotification)){ note in
-             if let d=note.object as? AVCaptureDevice,d.uniqueID==app.selected {app.stop("Camera disconnected");app.refresh()}
+             if !app.mode.usesLiDAR,let d=note.object as? AVCaptureDevice,d.uniqueID==app.selected {app.stop("Camera disconnected");app.refresh()}
          }
     }
 }

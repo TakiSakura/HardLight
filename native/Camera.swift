@@ -50,6 +50,7 @@ final class Camera:NSObject,AVCaptureVideoDataOutputSampleBufferDelegate {
         }
     }
     func reset(_ swapped:Bool,_ mode:Mode) {
+        guard !mode.usesLiDAR else {return}
         queue.async {self.gesture=Gesture(swap:swapped,mode:mode);self.tracker?.previous=[]}
     }
     func stop(){queue.async {self.shutdown()}}
@@ -77,6 +78,7 @@ final class Camera:NSObject,AVCaptureVideoDataOutputSampleBufferDelegate {
         }
     }
     func start(_ id:String,_ swapped:Bool,_ mode:Mode,_ rates:LiveRates,deliver:@escaping (Result<Sample,Error>)->Void) {
+        guard !mode.usesLiDAR else {deliver(.failure(StartError.unsupported));return}
         queue.async {
             self.shutdown()
             do {
@@ -145,11 +147,13 @@ final class Camera:NSObject,AVCaptureVideoDataOutputSampleBufferDelegate {
             guard self.output === output,let tracker=self.tracker else {return}
             do {
                 let start=ProcessInfo.processInfo.systemUptime
-                let hands=try tracker.track(frame)
+                let phase=self.gesture.snow.phase
+                let sweep=self.gesture.mode.isPairSnow && (phase == .sweep || phase == .chain)
+                let hands=try tracker.track(frame,duoTime:sweep ? t:nil)
                 self.gesture.update(hands,t,frame:frame)
                 metrics.track(ProcessInfo.processInfo.systemUptime-start)
                 let s=self.gesture
-                let faces=s.mode == .snow ? s.snow.art.thread:s.shapes
+                let faces=s.mode.isSnow ? s.snow.art.thread:s.shapes
                 let scene=Scene(video:frame,faces:faces,fingers:s.occluders,ice:s.snow.art.ice)
                 self.send?(.success(Sample(scene:scene,stage:s.stage,mode:s.mode,phase:s.snow.phase,lost:s.lost)))
             } catch {self.send?(.failure(error));self.shutdown()}

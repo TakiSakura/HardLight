@@ -1,30 +1,108 @@
-# HardLight for Apple silicon · 120 FPS target
+# HardLight for Apple silicon · RGB and Spatial
 
 A standalone SwiftUI and Metal version of HardLight for macOS 14 or later. Built and tested on an M4 Mac mini. No browser, network service or Python runtime is needed to use the app.
 
+[Installation](../docs/installation.md) · [Architecture](../docs/architecture.md) · [Project overview](../README.md)
+
 ## Use
 
-Open HardLight.app and choose **Crystal** or **Snowflake** in the toolbar. The preview runs without the camera. Select a camera and click **Start camera**. Allow video access when macOS asks. Stop the camera to change devices. Switching modes during capture resets the gesture and keeps the camera running. Press Space to reset at any time.
+Version 1.2.3 opens in **Stack**. **Crystal**, **Snowflake**, **Spatial**, **Cards** and **Spin** use the paired iPhone's RGB and LiDAR stream. **Stack** and **Duo** use the selected RGB camera.
 
-### Snowflake
+The preview runs without the camera. Choose **Start USB** for Crystal, Snowflake, Spatial, Cards or Spin. For the other two modes select a camera and choose **Start camera**. Allow video access if prompted. Switching between modes that use the same source resets the gesture and keeps capture running. Switching sources stops capture. Start the new source when ready. Press Space to reset the gesture at any time.
 
-1. Bring both hands close together. Pinch each thumb and index finger.
-2. Pull the pinches apart in any direction. The six branches grow with the length of the thread, pause when you pause and retract when you move closer. The center starts forming at about 0.65 palm widths. The inner diamonds and then the outer facets on the pinch axis open as the four side branches extend in staggered diagonal pairs. Each side spine extends as a bare filament to about two thirds of the current radius before its inner diamond starts opening. The outer facet follows at about three quarters. They meet at the same radius when fully open. Reversing the pull retraces the same growth. Pull to 4 palm widths for full size. The palm scale is fixed when you start pinching.
-3. Once the snowflake is fully open, release the pinch and center either open palm behind it. Wait for **Sweep**. You can lower the other hand.
-4. Start beside one shoulder and sweep across your chest. When **Chain** starts, the first flake turns in place as your palm travels horizontally. Pause to hold it mid-turn or move back to reverse the unfinished turn. Once it settles, the first flake and the arc stay fixed, even if you retract every other flake. Move horizontally to extend or retract along that arc. Raising or lowering your palm leaves it unchanged. Moving past the starting center keeps the chain folded. Press Space to begin a new arc in the other direction.
-5. Once the first flake has settled, stop sweeping with at least half the second flake visible. Close the controlling hand into a fist to shatter the chain. The app checks at least three consecutive observations over 50 ms or more. Pinch with both hands again when the particles clear.
+### Spin · upright snowflake
 
-Each pinch endpoint is stabilized independently along the horizontal and vertical axes. Small movements are damped more than large pulls. During **Chain**, only the horizontal extension is smoothed, including during brief optical recovery. The gesture checks still use the original tracking signal.
+1. Choose **Spin**, connect your iPhone and click **Start USB**. The camera-free preview shows the full sequence.
+2. Pinch each thumb and index finger, then pull your hands apart until the snowflake blooms. Release both pinches and bring either open palm to the flake. Lower that hand slightly to leave room for the flake to hover above your fingertips. You can drop the other hand.
+3. Keep your fingers spread and twist your forearm to show your palm, then the back of the same hand. Both strokes spin the flake counterclockwise as viewed from above. Each return twist builds momentum, so the flake coasts longer when you stop. Speed tops out at 15 rad/s.
+4. Hold a fist briefly to shatter it. Pinch again to start over. Press Space for an immediate reset.
 
-During **Draw**, a brief dip in pinch confidence can still update the flake for up to 80 ms after a confirmed pair. If one hand drops out, the visible pinch continues to move while a local image patch checks the missing endpoint. Without a match that endpoint stays put. These frames cannot trigger **Bloom**. Both pinches must be detected to finish the draw.
+The snowflake stays centred above your fingertips as you move. Its rotation axis stays vertical on screen even when you tilt your wrist.
 
-Catch the flake within 72% of its radius. During **Sweep**, the palm must move horizontally beyond 90% of the radius for 45 ms. A fast sweep past 112% triggers immediately. The turn normally follows the palm from 0.90 to 2.25 radii from the original center. Short arcs finish the turn earlier to leave room near the edge of the frame. Each new flake begins as a thread with leaves along its axis. Four staggered side branches begin just before the thread reaches full length. They finish opening as the next thread reaches its far tip. A short pull past the last tip opens the final four branches. Stop to hold both in place or move back to fold them along the same arc. The pickup gate does not apply again.
+### Cards · wired RGB and LiDAR
 
-The app estimates the midpoint between your shoulders locally during the draw and locks it when you catch the flake. If both shoulders are not visible, the arc defaults to the middle of the available span. Start a new draw after moving to a different part of the frame.
+Choose **Cards** beside **Spatial**. The preview opens with five navy card backs. They flip to the silver star face as the fan opens to eighteen cards. For live tracking, connect the iPhone as described below and select **Start USB**. Turn your palms away from the camera to reveal the interlaced rings and diamonds.
 
-Curl your fingers into your palm. Your thumb can rest across the index finger. For a side-on fist, the app compares the fingertip positions with your recent open hand to account for the narrower view. An open palm moving toward the camera or a partial grip keeps the chain intact. Losing sight of the hand resets the hold.
+1. Show both palms and wrists. Spread your hands to fan out 3 to 18 cards. The first and last cards float the same distance from their respective palms in 3D, typically about 7 cm from palm to card centre. Both gaps narrow as you bring your hands together. New cards slide out from behind the right end card and reverse along the same path as you close the fan.
+2. Turn each wrist to change the tilt. Use the arrow keys to adjust the bend and the bracket keys to change the size. Press **D** for the overhead view or **O** to compare depth occlusion.
+3. Keep the left hand open and close the right hand into a fist to shatter the cards. Reopen both hands for a new fan. Space resets the gesture.
 
-### Crystal
+The long edges of the end cards align with your extended fingers. The cards between them turn gradually from one hand's direction to the other. When the fingers curl or the hand turns edge-on, the wrist and knuckles guide the alignment.
+
+Small wrist movements leave the bend steady. At rest, the fan holds its spacing through about 1.2 cm of change in the distance between your palms. The two end cards keep following your hands. Turn your wrists steadily to change the bend. Fast pulls engage the fan immediately and several cards can fade in or out together.
+
+**Spatial** keeps its snowflakes. Switching between Cards and Spatial resets the gesture and keeps the wired stream open.
+
+### Spatial · wired RGB and LiDAR
+
+1. Connect one paired, unlocked iPhone 16 Pro Max by USB. The Mac needs Xcode device tools. The phone needs the development-signed **HardLight Test 1.6** companion from [iPhone](iPhone/). Follow the [signing and bundle ID instructions](../docs/installation.md#install-the-iphone-companion) before building. Camera access is requested on the iPhone.
+2. Choose **Spatial** and click **Start USB**. This launches the companion, waits for a private paired USB connection and warms up the rear camera for three seconds. Keep the phone app in front and place it horizontally.
+3. Show both open palms and wrists, then spread your hands. Move toward or away from the lens and turn each wrist independently. The inset shows the curve from above. Make a right fist to shatter the row. Open both palms to restart.
+4. Click **Stop USB**, switch back to **Stack**, quit, unplug, or stop in the phone app to finish. The companion pauses ARKit on disconnect or backgrounding. This mode runs until stopped. The separate diagnostic timers still work.
+
+| Spatial control | Action |
+|---|---|
+| Space | Reset hands, pose and curve history |
+| [ / ] | Resize the entire row by 5 percentage points, from 80% to 150%. Default 125% |
+| Left / Right | Decrease or increase bend by 0.25, from 0 to 2.5 |
+| D | Toggle the top view |
+| T | Compare rapid following with the earlier position smoother |
+| O | Toggle depth occlusion. Depth is still used for hand position in Spatial |
+
+**For comparison**, Stack uses the selected RGB camera and the original pinch sequence. It estimates relative hand geometry from the image. It never opens the USB depth stream, runs ARKit or samples a LiDAR texture. The Metal depth buffer in Stack only orders virtual mesh surfaces. To compare hand tracking use Stack and Spatial. To compare just the effect of occlusion, stay in Spatial and press O.
+
+Spin, Cards, Spatial, Snowflake and Crystal use 1920 × 1440 NV12 with same-frame 256 × 192 optical depth, intrinsics and available confidence at a target of 60 fps. The Swift receiver uses Xcode's device launcher and the local USB multiplexing service. Only a wired device is selected. No network fallback, Python interpreter, recording or external model service is used. Two frame slots limit the backlog. Low-confidence views may use a brief motion estimate. At an edge-on pose the near rim and the hand model help estimate palm direction. For ambiguous upright silhouettes the solver favors palms facing each other. Keep hands uncrossed for a reliable left/right assignment.
+
+### Stack · palm-controlled snowflake fan
+
+1. Bring both hands close together. Pinch each thumb and index finger, then pull the pinches apart until the first snowflake opens fully.
+2. Open your left palm behind the center of the flake. Open your right palm beside it and pull to the right. Keep the two wrists in view and uncrossed in the mirrored image.
+3. Keep your palms parallel for a straight row. Raise one hand to rotate the row, or turn both palms toward the camera to reveal more of the crystals.
+4. Tilt your fingertips outward to bow the row upward. Tilt one hand farther to move the crest toward it and fan out the flakes on that side. Move your palms closer together to retract the row.
+5. Pause with the row extended and close your **right** hand into a fist to shatter it.
+
+[Stack](Stack.swift) measures each wrist-to-finger direction against the shoulder line. Leaning with both hands together keeps the row straight. The screen horizontal serves as a fallback when the shoulders disappear. During a brief tracking gap the last reliable tilt is held.
+
+The center flake stays perpendicular to the estimated 3D line between the palms. Palm width, relative hand size and position across the shoulders provide visual depth cues from one camera. These cues are approximate. The outer flakes rotate independently on a smooth arch. Each flake remains rigid as new pairs grow. Near the top of the image, the arch flattens to keep more of the fan visible.
+
+Metal builds six ridged arms per flake, including the front faces, rear faces and side walls. It resolves visibility with a multisampled depth buffer and softens the glow at quarter resolution before applying the finger mask. The layout supplies depth without a depth camera.
+
+### Duo · two moving hands
+
+1. Pinch with both hands and draw the first flake as in Snowflake mode. Keep both hands visible and uncrossed in the mirrored view.
+2. Open your left palm behind the center. Bring your open right palm near the right edge of the flake, then pull outward. The left hand carries the first flake.
+3. Move the hands together to translate the chain. Vary their relative heights to tilt it, and bring them closer to retract it. Extend farther to grow extra flakes toward the right palm.
+4. Pause with at least half of the second flake visible and close your **right** fist. The chain breaks from right to left. Space resets the interaction.
+
+Duo assigns roles by wrist position in the mirrored view. Keep your left wrist on the left. During a fast sweep, each palm has its own tracking window. If a hand briefly disappears, its recent motion and a small patch of the camera image guide its endpoint. The chain pauses after 220 ms without a usable pair. When the palm returns, the endpoint eases back into place. Shattering always requires fresh observations of both hands. After 2.4 seconds without a usable pair, the gesture resets.
+
+[Duo](Duo.swift) uses the 0.3.21 perspective curve to size the flakes at pickup. The shoulder midpoint determines which flakes appear closest. If shoulders are unavailable, the largest flakes sit near the middle. The projection sets the diameter of each rigid crystal, leaving its sixfold symmetry intact.
+
+The first flake settles into the left palm and turns toward the nearest spoke. A short thread leaves that spoke almost straight. As the chain grows, it hangs more deeply, then tightens on a wide pull. The last thread shares the tension of the chain. Raising one palm shifts the low point toward the lower hand. Lifting both hands briefly deepens the arc before it settles.
+
+Duo uses 58% of the camera width as the reference span for its perspective curve. A wide pull can grow two to four additional flakes from the thread near the right palm. Their diameters taper toward the hand and stay fixed once grown. The original flakes keep their size and growth timing. The new flakes follow the same 0.3.21 sequence, so the next axis can appear while the previous crystal opens its side branches.
+
+The solver balances vertical loads at the joints and finds the length that reaches the right palm. The partly drawn flake supplies the remaining length. This is a quasi-static model with a damped response to changes in tension. Gravity acts downward in the camera image. Tension is estimated from palm separation, and the app does not measure physical forces.
+
+### Snowflake · wired RGB and LiDAR
+
+1. Connect the phone as described under Spatial. Choose **Snowflake** and **Start USB**. Keep both shoulders, your upper chest and your hands in the frame. The camera-free preview shows the gesture sequence.
+2. Pinch both thumbs and index fingers on one side of your body. Pull them apart about four palm widths, vertically or diagonally, until **Bloom**. Bringing the pinches back together reverses the growth.
+3. Open either palm behind the centre of the snowflake. When **Sweep** appears, move that palm horizontally past the edge. You can lower the other hand. A thin line follows the palm along the arc immediately. You can extend or retract it while the first snowflake turns for a third of a second. The next branches grow along the line over the following 0.2 seconds. The transition plays once per pickup.
+4. In **Chain**, slide your open palm sideways. Move back toward the first flake to retract. The inset shows the percentage of the chain you have pulled out. The dotted line in the overhead view shows the full path. The solid line shows the section you have revealed. Shoulder movement, torso rotation and raising the hand leave the circle in place.
+5. After at least half the second flake is visible, pause and make a fist with the controlling hand to shatter the chain. Pinch again once the fragments clear. Space resets at any time.
+
+**D** toggles the inset. **T** toggles fast tracking. **O** toggles occlusion while keeping the same 3D geometry.
+
+At the start of Chain, the Mac uses the shoulders and chest depth to place a horizontal circle through the first flake. It locks the centre, radius, height and camera projection for that gesture. Horizontal palm position in the mirrored image sets the revealed length. LiDAR measures contact and occlusion independently of this control. At full extension the last flake opens all its branches. Each flake grows on the same surface, including its outermost tip. LiDAR continues to control real hand and body occlusion throughout the gesture.
+
+Keep the iPhone stationary. The dashed guide and shoulder outline show the initial placement. Once the inset reads **Fixed**, the sequence works even when the shoulders leave the frame. Use Space to reset and choose a new position, or start a fresh draw after shattering the chain.
+
+### Crystal · wired RGB and LiDAR
+
+Use the same wired phone setup as Spatial. Select **Crystal** and click **Start USB**. Press **O** to compare with depth occlusion off. **T** switches rapid tracking on or off.
+
+When the two fans open, the thumb, middle finger and little finger of each hand guide the six faces. To inspect **Fold**, spread the hands more than four palm widths apart, then keep them about three widths apart. Move each hand toward the camera and back. The three gripping fingertips stay attached where their depth matches a panel. Other fingers occlude the light as they move in front of it. The finger mask tapers toward each tip to keep the gaps open. Thin gaps can still be hard to resolve when fingers cross or the phone sees a hand edge-on. During brief depth gaps it uses the current finger positions with the last reliable range. Longer gaps fade the panels until depth returns.
 
 1. Keep both wrists visible. The leading hand starts on the right of the mirrored image. **Swap hands** reverses this and resets the sequence.
 2. Pinch with both hands. Lift the leading pinch, then spread the lower thumb and index finger to open a triangle.
@@ -34,19 +112,35 @@ Curl your fingers into your palm. Your thumb can rest across the index finger. F
 
 ## Camera and performance
 
-**Finger occlusion** is on by default. Toggle it in the toolbar during a gesture to compare the result. The app estimates which finger segments are in front of the light from the hand model and refines their outlines using the camera image. This uses relative depth from a single camera. Overlapping fingers, motion blur or backgrounds with similar colors can cause imperfect edges or depth ordering.
+For the two RGB modes, **Finger occlusion** is on by default. Toggle it in the toolbar during a gesture to compare the result. The app estimates which finger segments are in front of the light from the hand model and refines their outlines using the camera image. This uses relative depth from a single camera. Overlapping fingers, motion blur or backgrounds with similar colors can cause imperfect edges or depth ordering.
 
 Video stays in memory. The app never requests audio. The camera menu previews the fastest available mode up to 120 FPS. A 720p120 option wins over 1080p60. The app never duplicates frames. The app reapplies the selected frame interval to the device and video connection after startup. The overlay reports independent measurements every second.
 
 | Metric | Meaning |
 | --- | --- |
 | Target | Requested camera mode. Actual delivery depends on the device. |
-| Capture | Video frames delivered by AVFoundation before inference. |
+| Capture | RGB video frames delivered by AVFoundation or paired USB frames in Spin, Cards, Spatial, Snowflake or Crystal before inference. |
 | Track | Completed tracking passes, including frames without detected hands. |
 | Render | Frames presented by Metal, excluding dropped drawables. |
 | Inference | Mean tracking and gesture processing time per frame, excluding capture and display. |
 
 One frame may wait behind the current inference. If both slots are occupied, incoming frames are dropped. The display refresh rate may limit Render even when Capture and Track are higher.
+
+## Version history
+
+Each new feature series starts at patch zero. The original macOS build numbers stay unchanged.
+
+| Series | Milestone | Previous release labels | Build numbers |
+|---|---|---|---|
+| 0.1.0–0.1.14 | Web | M1, M4 v1–v11, three web revisions | — |
+| 0.2.0–0.2.4 | Metal | 0.1.0–0.4.1 | 1–5 |
+| 0.3.0–0.3.21 | Snowflake | 0.5.0–0.5.21 | 6–27 |
+| 0.4.0–0.4.4 | Duo | 0.5.22–0.5.26 | 28–32 |
+| 0.5.0–0.5.2 | Stack | 0.5.27–0.5.29 | 33–35 |
+| 1.0.0–1.0.6 | LiDAR and Spatial | 0.5.30–0.5.36 | 36–42 |
+| 1.1.0–1.1.6 | Cards | 0.5.37–0.5.43 | 43–49 |
+| 1.2.0–1.2.2 | Spin | 0.5.44–0.5.46 | 50–52 |
+| 1.2.3 | Cards follow finger direction | — | 53 |
 
 ## Rebuild
 
@@ -55,20 +149,31 @@ With Apple command line tools installed, run these commands in the native folder
 ```sh
 ./build.sh
 build/HardLight.app/Contents/MacOS/HardLight --smoke-test
-swiftc -target arm64-apple-macos14.0 Tracking.swift Fingertips.swift Snow.swift Gesture.swift Tools/TestGestures.swift -o build/test
+swiftc -target arm64-apple-macos14.0 Tracking.swift Fingertips.swift Snow.swift Duo.swift Stack.swift Gesture.swift Tools/TestGestures.swift -o build/test
 build/test
-swiftc -target arm64-apple-macos14.0 Tracking.swift Fingertips.swift Snow.swift Gesture.swift Renderer.swift Camera.swift Rate.swift Tools/TestRate.swift -o build/testRate
+swiftc -target arm64-apple-macos14.0 Tracking.swift Fingertips.swift Snow.swift Duo.swift Stack.swift Gesture.swift Renderer.swift Spatial/Occlusion.swift Camera.swift Rate.swift Tools/TestRate.swift -o build/testRate
 build/testRate
-swiftc -O -target arm64-apple-macos14.0 Tracking.swift Fingertips.swift Snow.swift Gesture.swift Renderer.swift Tools/TestContact.swift -o build/testContact
+swiftc -O -target arm64-apple-macos14.0 Tracking.swift Fingertips.swift Snow.swift Duo.swift Stack.swift Gesture.swift Renderer.swift Spatial/Occlusion.swift Tools/TestContact.swift -o build/testContact
 build/testContact
-swiftc -target arm64-apple-macos14.0 Tracking.swift Fingertips.swift Snow.swift Gesture.swift Renderer.swift Tools/TestSnow.swift -o build/testSnow
+swiftc -target arm64-apple-macos14.0 Tracking.swift Fingertips.swift Snow.swift Duo.swift Stack.swift Gesture.swift Renderer.swift Spatial/Occlusion.swift Tools/TestSnow.swift -o build/testSnow
 build/testSnow
+swiftc -target arm64-apple-macos14.0 Tracking.swift Fingertips.swift Snow.swift Duo.swift Stack.swift Gesture.swift Renderer.swift Spatial/Occlusion.swift Tools/TestStack.swift -o build/testStack
+build/testStack
+swiftc -O -target arm64-apple-macos14.0 -parse-as-library Tracking.swift Fingertips.swift Snow.swift Duo.swift Stack.swift Gesture.swift Renderer.swift Camera.swift Rate.swift Spatial/*.swift Tools/Spatial/*.swift -o build/testSpatial
+build/testSpatial
+build/HardLight.app/Contents/MacOS/HardLight --smoke-test --spatial-preview
+build/HardLight.app/Contents/MacOS/HardLight --smoke-test --cards-preview
+build/HardLight.app/Contents/MacOS/HardLight --smoke-test --spin-preview
 build/HardLight.app/Contents/MacOS/HardLight --smoke-test --snow-preview
+build/HardLight.app/Contents/MacOS/HardLight --smoke-test --duo-preview
+build/HardLight.app/Contents/MacOS/HardLight --smoke-test --crystal-preview
 ```
+
+The optional `--spin-test`, `--cards-test`, `--spatial-test`, `--snow-test` and `--crystal-test` flags start the wired iPhone camera. Snowflake runs for 60 seconds and reports counts for torso tracking, visible geometry, Chain frames, maximum travel and depth span. Spatial and Cards run for 30 seconds after the first frame. Cards reports the fan frame count, how many had depth masking enabled, the highest card count and the lowest count held for at least six tracked frames. Crystal runs for 45 seconds and includes separate counts for Fold. Spin runs for 45 seconds and reports held frames, occlusion, peak counterclockwise speed, cumulative rotation and reverse frames. All five tests switch back to Stack to check that the USB session and spatial renderer have been released. The logs contain performance and aggregate counts.
 
 The build verifies a Core ML prediction and offscreen Metal rendering. The smoke test launches a preview window without camera capture. The gesture tests use synthetic data. The local build is ad hoc signed and has no Apple notarization.
 
-To regenerate the bundled package, restore src/hand.task from the web repository, use Python 3.12 with coremltools 9.0, tflite 2.18.0 and numpy, then run convert.py. This step is optional.
+To regenerate the bundled package, use the included ../src/hand.task, use Python 3.12 with coremltools 9.0, tflite 2.18.0 and numpy, then run convert.py. This step is optional.
 
 ## Implementation
 
@@ -76,7 +181,7 @@ To regenerate the bundled package, restore src/hand.task from the web repository
 - Tracking.swift uses Apple Vision for initial detection and recovery, Metal-backed Core Image for oriented crops, and Core ML for 21 landmarks per hand. Core ML chooses compute devices automatically.
 - Fingertips.swift follows small patches around all ten fingertips at camera resolution. It blends local image motion with joint motion and suppresses isolated jumps. The resulting display points do not change the gesture thresholds.
 - Gesture.swift matches hands over time and filters joints before evaluating the eight stages. Both cones share a moving tip during Weave and Fold. Once the hands stay close enough to seal, the shared tip opens into the two ends of the crystal.
-- Gesture.swift samples shoulder landmarks with Vision on a background queue while drawing the first flake. Only one request can run at a time. The chain uses the saved horizontal position so the curve stays steady during the sweep.
+- Gesture.swift samples shoulder landmarks with Vision on a background queue. Only one request can run at a time. Snowflake and Duo use the saved midpoint at pickup. Stack continues sampling the shoulder line about three times per second and smooths it between observations.
 - Fingertips.swift tracks the controlling palm using its center, wrist and motion. After the arc locks, a small local color patch can bridge missing landmarks for up to 320 ms. Weak matches hold the last length. Only a detected hand can start a chain or shatter one.
 - Snow.swift builds the entire arc once at chain entry using the first center, the shoulder estimate, the entry direction and the available screen width. It projects up to nine equal-radius flakes and caches their poses. Horizontal palm travel controls the initial turn and then the visible length. The first flake eases back in size as it turns, then bends onto a 54-section mesh. Swift and Metal use the same rotation and scale at the shared tip. The next flake stays attached to the moving tip during this one-time transition. Each subsequent flake starts its side branches at 82% of its own axis and finishes them at 100% of the next axis. The final flake uses 0.24 seed radii of horizontal travel beyond the fixed tip in place of the next axis. The burst starts at the visible end.
 - Renderer.swift and Light.metal draw the mirrored camera texture and translucent facets in a Metal pass. A second draw restores the original camera pixels where foreground fingers cover the facets. The web timeline and inspection modes are not included.
