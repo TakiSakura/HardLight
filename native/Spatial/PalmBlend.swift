@@ -34,13 +34,14 @@ struct PalmBlend {
     let frame:simd_quatf
     let axis:XYZ
     let radians:Float
+    static func weight(_ s:Float)->Float {s*0.58+smooth(s)*0.42}
     func pose(_ fraction:Float,_ point:XYZ,_ pitch:Float)->PalmContact {
         if fraction<=0 {return left}
         if fraction>=1 {return right}
         let s=clip(fraction)
         // Mild easing next to the hands. Do not quantize spin to 60°:
         // each visible branch should move continuously as a wrist rotates.
-        let w=s*0.58+smooth(s)*0.42
+        let w=PalmBlend.weight(s)
         let q=(frame*simd_quatf(angle:radians*w,axis:axis)).normalized
         let normal=q.act(XYZ(0,0,1)),up=q.act(XYZ(1,0,0))
         let ends=left.radius+(right.radius-left.radius)*w
@@ -54,7 +55,7 @@ struct BlendHistory {
     private var previous:simd_quatf?
     private var lastTime:Double = -20
     private var priorAxis=XYZ(1,0,0)
-    mutating func make(_ l:PalmContact,_ r:PalmContact,_ t:Double)->PalmBlend {
+    mutating func make(_ l:PalmContact,_ r:PalmContact,_ t:Double,cards:Bool=false)->PalmBlend {
         let a=palmFrame(l),b=palmFrame(r)
         var delta=(a.inverse*b).normalized
         // The two quaternion signs represent the same endpoint. Track the
@@ -62,11 +63,70 @@ struct BlendHistory {
         if let old=previous,t-lastTime<0.32 {
             if dot(delta.vector,old.vector)<0 {delta=simd_quatf(vector:-delta.vector)}
         } else if delta.real<0 {delta=simd_quatf(vector:-delta.vector)}
+        // Counter-rotating wrists can leave the signed lift near a full
+        // revolution even with identical end poses. For cards, allow only
+        // a small hysteresis band (about 8 degrees) past a half-turn.
+        if cards && delta.real < -0.07 {delta=simd_quatf(vector:-delta.vector)}
         let m=length(delta.imag)
         let direction=m>0.00001 ? delta.imag/m:priorAxis
         if m>0.00001 {priorAxis=direction}
         lastTime=t;previous=delta
         return PalmBlend(left:l,right:r,frame:a,axis:direction,radians:2*atan2(m,delta.real))
+    }
+}
+
+// A card has a directed face but its physical plane is unchanged
+// by a half-turn about the long edge. Interpolate the two possible
+// right-hand frames, using the actual palm angles and arc position.
+struct CardPlanes {
+    private let left,reverse:simd_quatf
+    private let opposition:Float
+    init(_ a:PalmContact,_ b:PalmContact) {
+        left=palmFrame(a)
+        reverse=(palmFrame(b)*simd_quatf(ix:1,iy:0,iz:0,r:0)).normalized
+        let cosine=max(-1,min(1,dot(a.normal,b.normal)))
+        // Squared distances to the two signed normals give continuous
+        // weights. No camera-relative target or common edge-on pose.
+        let same=1+cosine,opposite=1-cosine
+        opposition=opposite*opposite/(same*same+opposite*opposite)
+    }
+
+    func orientation(_ direct:simd_quatf,_ s:Float,_ previous:simd_quatf?)->simd_quatf {
+        let w=PalmBlend.weight(s)
+        var plane=simd_slerp(left,reverse,w).normalized
+        let normal=XYZ(0,0,1)
+        // Retain a layer's visible side as it slides through the centre.
+        let prior=previous ?? direct
+        if dot(plane.act(normal),prior.act(normal))<0 {
+            plane=plane*simd_quatf(ix:1,iy:0,iz:0,r:0)
+        }
+        return simd_slerp(direct,plane,opposition).normalized
+    }
+}
+
+// When the preferred rotation reverses near 180 degrees, a middle
+// card can have two nearly opposite candidate poses. Bound only its
+// angular step. Positions, endpoints and normal wrist motion stay direct.
+struct CardTurns {
+    private var frames=[simd_quatf?](repeating:nil,count:CardFan.limit)
+    private var last:Double?
+    private var maxStep:Float = .pi
+    mutating func begin(_ time:Double,_ count:Int) {
+        let elapsed=time-(last ?? (time-1))
+        last=time
+        maxStep=elapsed>0 ? min(.pi,Float(elapsed)*24):.pi
+        for i in min(count,frames.count)..<frames.count {frames[i]=nil}
+    }
+    mutating func orient(_ input:PalmContact,_ layer:Int,_ planes:CardPlanes,_ fraction:Float)->PalmContact {
+        guard layer>=2 && layer<frames.count else{return input}
+        let previous=maxStep < .pi ? frames[layer]:nil
+        var q=planes.orientation(palmFrame(input),fraction,previous)
+        if let previous {
+            let angle=2*acos(min(1,abs(dot(previous.vector,q.vector))))
+            if angle>maxStep {q=simd_slerp(previous,q,maxStep/angle).normalized}
+        }
+        frames[layer]=q
+        return PalmContact(point:input.point,normal:q.act(XYZ(0,0,1)),up:q.act(XYZ(1,0,0)),radius:input.radius)
     }
 }
 

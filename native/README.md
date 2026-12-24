@@ -6,7 +6,7 @@ A standalone SwiftUI and Metal version of HardLight for macOS 14 or later. Built
 
 ## Use
 
-Version 1.6.1 opens in **Stack**. **Crystal**, **Snowflake**, **Spatial**, **Cards** and **Spin** use the paired iPhone's RGB and LiDAR stream. **Stack** and **Duo** use the selected RGB camera.
+Version 1.6.4 opens in **Stack**. **Crystal**, **Snowflake**, **Spatial**, **Cards** and **Spin** use the paired iPhone's RGB and LiDAR stream. **Stack** and **Duo** use the selected RGB camera.
 
 The preview runs without the camera. Choose **Start USB** for Crystal, Snowflake, Spatial, Cards or Spin. For the other two modes select a camera and choose **Start camera**. Allow video access if prompted. Switching between modes that use the same source resets the gesture and keeps capture running. Switching sources stops capture. Start the new source when ready. Press Space to reset the gesture at any time.
 
@@ -24,7 +24,7 @@ The snowflake stays centred above your fingertips as you move. Its rotation axis
 Choose **Cards** beside **Spatial**. The preview opens with five navy card backs. They turn to reveal three silver emblems as the fan opens to eighteen cards. New cards cycle through a hollow diamond, a kite above curved wings and a spear above a swallowtail. Each card retains its emblem as the fan moves. For live tracking, connect the iPhone as described below and select **Start USB**. Turn your palms away from the camera to reveal the interlaced rings and diamonds.
 
 1. Show both palms and wrists. Spread your hands to fan out 3 to 18 cards. The first and last cards float the same distance from their respective palms in 3D, typically about 7 cm from palm to card centre. Both gaps narrow as you bring your hands together. New cards slide out from behind the right end card and reverse along the same path as you close the fan.
-2. Turn each wrist to change the tilt. Use the arrow keys to adjust the bend and the bracket keys to change the size. Press **D** for the overhead view or **O** to compare depth occlusion.
+2. Turn each wrist to change the tilt. As you turn your palms toward each other, the inner cards follow both wrist angles. Each card leans more with the nearer hand. Use the arrow keys to adjust the bend and the bracket keys to change the size. Press **D** for the overhead view or **O** to compare depth occlusion.
 3. Keep the left hand open and close the right hand into a fist to shatter the cards. Reopen both hands for a new fan. Space resets the gesture.
 
 The long edges of the end cards align with your extended fingers. The cards between them turn gradually from one hand's direction to the other. When the fingers curl or the hand turns edge-on, the wrist and knuckles guide the alignment.
@@ -174,6 +174,9 @@ Each new feature series starts at patch zero. The original macOS build numbers s
 | 1.5.0 | Deck · Retired | — | 57 |
 | 1.6.0 | Cards · Three emblems in one silver frame | — | 58 |
 | 1.6.1 | Cards · Slightly darker fronts | — | 59 |
+| 1.6.2 | Cards · Keep the fan aligned when both wrists turn over | — | 60 |
+| 1.6.3 | Cards · Parallel edges between side-on hands | — | 61 |
+| 1.6.4 | Cards · Continuous interpolation between palm planes | — | 62 |
 
 ## Rebuild
 

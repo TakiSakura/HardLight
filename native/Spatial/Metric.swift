@@ -149,7 +149,7 @@ struct SpaceBezier {
 
     // Uniform sampling in metres, with smooth insertion of new flakes by
     // the original Stack rig. Interpolate the full frame by arc fraction.
-    func render(_ art:inout SnowArt,_ k:MetricK,_ blend:PalmBlend)->Bool {
+    func render(_ art:inout SnowArt,_ k:MetricK,_ blend:PalmBlend,_ turns:inout CardTurns)->Bool {
         guard art.ice.count>2,let first=art.ice.first,let last=art.ice.last,
               first.isPlate,last.isPlate else{return false}
         let base=last.center-first.center
@@ -165,6 +165,7 @@ struct SpaceBezier {
         // it does not jump when the count crosses an integer.
         let pitch=table[48]*Float(185*0.61*0.74)/sqrt(span2)
         let zRef=max(0.25,first.isCard ? (blend.left.point.z+blend.right.point.z)*0.5:(a.z+d.z)/2)
+        let planes=first.isCard ? CardPlanes(blend.left,blend.right):nil
         for i in art.ice.indices where art.ice[i].isPlate {
             let fraction=clip(dot(art.ice[i].center-first.center,base)/span2)
             let target=fraction*table[48]
@@ -173,8 +174,9 @@ struct SpaceBezier {
             let part=(target-table[j-1])/max(0.000001,table[j]-table[j-1])
             let t=clip((Float(j-1)+part)/48)
             let p=point(t)
-            let contact=blend.pose(fraction,p,pitch)
-            if first.isCard {
+            var contact=blend.pose(fraction,p,pitch)
+            if let planes {
+                contact=turns.orient(contact,Int(art.ice[i].handoff.y),planes,fraction)
                 // Preserve wrist roll at the two floating endpoints.
                 let r=blend.left.radius+(blend.right.radius-blend.left.radius)*fraction
                 PalmContact(point:p,normal:contact.normal,up:contact.up,
@@ -333,6 +335,8 @@ struct SpatialTracker {
     var rimRead=false
     var gapCount=0
     private var history=BlendHistory()
+    private var turns=CardTurns()
+    private var cardTime:Double=0
     private var guide=DisplayGuide()
     var cardSpan:Float? {guide.cardSpan}
     var rapid=true
@@ -420,13 +424,16 @@ struct SpatialTracker {
 
     mutating func placeCards(_ layout:CardLayout,_ k:MetricK,_ gain:Float,_ t:Double) {
         seatL=layout.left;seatR=layout.right
-        blend=history.make(layout.left,layout.right,t)
+        cardTime=t
+        blend=history.make(layout.left,layout.right,t,cards:true)
         path=layout.path.cardPath(k,gain,heldSpan:layout.span)
     }
 
     mutating func draw(_ art:inout SnowArt) {
         let cards=art.ice.first?.isCard==true
-        guard let path,let k,let blend,path.render(&art,k,blend) else{return}
+        guard let path,let k,let blend else{return}
+        if cards {turns.begin(cardTime,art.ice.count)}
+        guard path.render(&art,k,blend,&turns) else{return}
         rendered=true
         zRef=max(0.25,cards ? (blend.left.point.z+blend.right.point.z)*0.5:(path.a.z+path.d.z)*0.5)
         // Apply the final crystal scale to both its image footprint and

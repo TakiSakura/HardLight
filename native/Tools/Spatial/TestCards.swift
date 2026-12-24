@@ -2,6 +2,99 @@ import CoreVideo
 import Foundation
 import simd
 
+// Turn both wrists in opposite directions, hold both backs toward the
+// lens, then return. The intermediate orientations must not wind up.
+private func testCardTurns() {
+    let up=XYZ(0,-1,0)
+    func palm(_ sign:Float,_ angle:Float)->PalmContact {
+        PalmContact(point:XYZ(sign*0.3,0,0.8),normal:XYZ(sign*sin(angle),0,-cos(angle)),up:up,radius:0.04)
+    }
+    for fps in [30,60,120] {
+        var history=BlendHistory(),turns=CardTurns()
+        var prior=[Int:XYZ]()
+        for tick in 0...fps*2 {
+            let t=Double(tick)/Double(fps)
+            let phase=clip(Float(min(t,2-t)-0.15)/0.45)
+            let angle=Float.pi*phase
+            let a=palm(-1,angle),b=palm(1,angle)
+            let blend=history.make(a,b,t,cards:true)
+            turns.begin(t,13)
+            for layer in 0..<13 {
+                let u:Float=layer<2 ? Float(layer):Float(layer-1)/12
+                let target=blend.pose(u,XYZ(0,0,0.8),0.05)
+                let contact=turns.orient(target,layer,CardPlanes(a,b),u)
+                if layer<2 {precondition(contact.normal==(layer==0 ? a.normal:b.normal))}
+                if let last=prior[layer] {
+                    precondition(dot(contact.normal,last)>=cos(24/Float(fps))-0.0001)
+                }
+                prior[layer]=contact.normal
+                if phase==1 {precondition(contact.normal.z>0.999)}
+                if phase==0 {precondition(contact.normal.z < -0.999)}
+                precondition(dot(contact.up,up)>0.999)
+            }
+        }
+        // Alternating measurements either side of 180° cannot change
+        // the chosen route every frame while one hand stays reversed.
+        var midpoint:XYZ?
+        for i in 0..<fps {
+            let twist=Float.pi+(i%2==0 ? Float(0.035):Float(-0.035))
+            let transition=history.make(palm(-1,0),palm(1,twist),3+Double(i)/Double(fps),cards:true)
+            let n=transition.pose(0.5,XYZ(0,0,0.8),0.05).normal
+            if let midpoint {precondition(dot(n,midpoint)>0.99)}
+            midpoint=n
+        }
+        print("PASS Cards opposing wrist turns, stable back, return and half-turn jitter",fps,"Hz")
+    }
+}
+
+// Test plane angles independently from face direction and perspective.
+private func testCardPlanes() {
+    let up=XYZ(0,-1,0)
+    func seat(_ x:Float,_ angle:Float)->PalmContact {
+        PalmContact(point:XYZ(x,0.11,0.85),normal:XYZ(sin(angle),0,-cos(angle)),up:up,radius:0.04)
+    }
+    func row(_ left:Float,_ right:Float)->[PalmContact] {
+        let a=seat(-0.20,left),b=seat(0.55,right)
+        var turns=CardTurns(),history=BlendHistory()
+        let blend=history.make(a,b,0,cards:true)
+        let planes=CardPlanes(a,b)
+        turns.begin(0,11)
+        return (0...10).map { i in
+            let slot=CardFan(11).slot(i)
+            let u=slot.fraction
+            let target=blend.pose(u,a.point+(b.point-a.point)*u,0.04)
+            let shown=turns.orient(target,slot.layer,planes,u)
+            precondition(shown.point==target.point && dot(shown.up,up)>0.999)
+            if slot.layer<2 {precondition(shown.normal==target.normal)}
+            return shown
+        }
+    }
+    // Parallel planes can be oblique: they must not turn toward the
+    // camera or collapse to a zero-width strip away from image centre.
+    for tilt:Float in [-0.7,-0.2,0,0.2,0.7] {
+        let a=Float.pi/2+tilt
+        let cards=row(a,a-Float.pi)
+        for c in cards {
+            precondition(abs(dot(c.normal,cards[0].normal))>0.9999)
+        }
+        let widths=cards.map {abs(dot($0.normal,normalize($0.point)))}
+        precondition(widths.max()!-widths.min()!>0.1)
+    }
+    // Move only the right wrist a few degrees at a time. There must be
+    // no flat zone, and the cards nearer that wrist must respond more.
+    let base=row(.pi/2,-.pi/2)
+    var prior:Float=0
+    for i in 1...15 {
+        let delta=Float(i)*Float.pi/180
+        let tilted=row(.pi/2,-.pi/2+delta)
+        let changes=zip(base,tilted).map{length(cross($0.normal,$1.normal))}
+        precondition(changes[5]>prior && changes[8]>changes[5] && changes[5]>changes[2])
+        precondition(changes[5]-prior<0.013)
+        prior=changes[5]
+    }
+    print("PASS Cards continuous wrist tilt, off-axis perspective, independent endpoints and oblique parallel planes")
+}
+
 // Isolate shape from hand travel. Both seats stay fixed while the
 // measured axes wobble, briefly fail, or make a sustained turn.
 private func testCardBend(_ k:MetricK) {
@@ -97,6 +190,8 @@ func testCards(_ hands:[Hand],_ k:MetricK,
                step:(inout SpatialGesture,Int,[Hand])->Scene,
                render:(Scene)->[UInt8])->Scene {
     let preview=Scene.preview(0,.cards)
+    testCardTurns()
+    testCardPlanes()
     testCardBend(k)
     // Relative depth and shoulder height must not bias the end gaps.
     var worstGap:Float=0
