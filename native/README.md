@@ -6,7 +6,7 @@ A standalone SwiftUI and Metal version of HardLight for macOS 14 or later. Built
 
 ## Use
 
-Version 1.2.3 opens in **Stack**. **Crystal**, **Snowflake**, **Spatial**, **Cards** and **Spin** use the paired iPhone's RGB and LiDAR stream. **Stack** and **Duo** use the selected RGB camera.
+Version 1.2.4 opens in **Stack**. **Crystal**, **Snowflake**, **Spatial**, **Cards** and **Spin** use the paired iPhone's RGB and LiDAR stream. **Stack** and **Duo** use the selected RGB camera.
 
 The preview runs without the camera. Choose **Start USB** for Crystal, Snowflake, Spatial, Cards or Spin. For the other two modes select a camera and choose **Start camera**. Allow video access if prompted. Switching between modes that use the same source resets the gesture and keeps capture running. Switching sources stops capture. Start the new source when ready. Press Space to reset the gesture at any time.
 
@@ -30,6 +30,8 @@ Choose **Cards** beside **Spatial**. The preview opens with five navy card backs
 The long edges of the end cards align with your extended fingers. The cards between them turn gradually from one hand's direction to the other. When the fingers curl or the hand turns edge-on, the wrist and knuckles guide the alignment.
 
 Small wrist movements leave the bend steady. At rest, the fan holds its spacing through about 1.2 cm of change in the distance between your palms. The two end cards keep following your hands. Turn your wrists steadily to change the bend. Fast pulls engage the fan immediately and several cards can fade in or out together.
+
+If a hand briefly disappears, Cards holds the fan, then fades it. When the hand returns during the fade, the fan resumes from the last visible shape and opacity over 120 ms. Continuous tracking keeps the normal pull speed.
 
 **Spatial** keeps its snowflakes. Switching between Cards and Spatial resets the gesture and keeps the wired stream open.
 
@@ -141,6 +143,7 @@ Each new feature series starts at patch zero. The original macOS build numbers s
 | 1.1.0–1.1.6 | Cards | 0.5.37–0.5.43 | 43–49 |
 | 1.2.0–1.2.2 | Spin | 0.5.44–0.5.46 | 50–52 |
 | 1.2.3 | Cards follow finger direction | — | 53 |
+| 1.2.4 | Cards ease back after hand occlusion | — | 54 |
 
 ## Rebuild
 

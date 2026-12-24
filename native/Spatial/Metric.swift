@@ -391,7 +391,8 @@ struct SpatialTracker {
         let mr=rapid ? motionR.read(r,rb,rightFilter.pixel,rightSide,camera,t,right.predicted,cards:cards):nil
         let (fa,fb,shown)=guide.update(la,rb,output,t,weakL,weakR,ml,mr,cards:cards)
         seatL=fa;seatR=fb;path=shown
-        blend=history.make(fa,fb,t)
+        // Cards finalize the contacts after any tracking-gap transition.
+        if !cards {blend=history.make(fa,fb,t)}
         if l != nil && !left.predicted && edgeL.inwardWeight>0.75 {gapCount+=1}
         if r != nil && !right.predicted && edgeR.inwardWeight>0.75 {gapCount+=1}
         let p=shown.a,q=shown.d
@@ -415,6 +416,12 @@ struct SpatialTracker {
         }
         if let l,backL || left.usedEdge || left.origin.weight>0.20 || leftSide>0.40 {coverL=(l,u)}
         if let r,backR || right.usedEdge || right.origin.weight>0.20 || rightSide>0.40 {coverR=(r,v)}
+    }
+
+    mutating func placeCards(_ layout:CardLayout,_ k:MetricK,_ gain:Float,_ t:Double) {
+        seatL=layout.left;seatR=layout.right
+        blend=history.make(layout.left,layout.right,t)
+        path=layout.path.cardPath(k,gain,heldSpan:layout.span)
     }
 
     mutating func draw(_ art:inout SnowArt) {

@@ -9,6 +9,26 @@ private func palmFrame(_ contact:PalmContact)->simd_quatf {
     return simd_quatf(simd_float3x3(columns:(cross(y,n),y,n))).normalized
 }
 
+// Keep the last displayed 3D anchors and handles together. Interpolate
+// before projection so card roll, depth tests and the inset agree.
+struct CardLayout {
+    let left,right:PalmContact
+    let path:SpaceBezier
+    let span:Float
+    func toward(_ target:CardLayout,_ w:Float)->CardLayout {
+        func mix(_ a:XYZ,_ b:XYZ)->XYZ {a+(b-a)*w}
+        func move(_ a:PalmContact,_ b:PalmContact)->PalmContact {
+            let q=simd_slerp(palmFrame(a),palmFrame(b),w).normalized
+            return PalmContact(point:mix(a.point,b.point),normal:q.act(XYZ(0,0,1)),
+                               up:q.act(XYZ(1,0,0)),radius:a.radius+(b.radius-a.radius)*w)
+        }
+        return CardLayout(left:move(left,target.left),right:move(right,target.right),
+                          path:SpaceBezier(mix(path.a,target.path.a),mix(path.b,target.path.b),
+                                           mix(path.c,target.path.c),mix(path.d,target.path.d)),
+                          span:span+(target.span-span)*w)
+    }
+}
+
 struct PalmBlend {
     let left,right:PalmContact
     let frame:simd_quatf

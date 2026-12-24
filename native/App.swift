@@ -112,7 +112,8 @@ private struct SpinStats {
     @Published var spatialStage=0
     private var diagramTime:Double = -1
     private var testFrames=0,testCurves=0,testMasked=0
-    private let cardsTest=CommandLine.arguments.contains("--cards-test")
+    private let cardsLive=CommandLine.arguments.contains("--cards-live")
+    private var cardsTest:Bool {cardsLive || CommandLine.arguments.contains("--cards-test")}
     private var cardFrames=0,cardMasks=0,cardMax=0
     private var cardRun=0,cardPrevious=0,cardStableMin:Int?
     private var cardWindow=[(time:Double,count:Int)]()
@@ -348,7 +349,7 @@ private struct SpinStats {
                   (frame.snowPhase != nil) == (self.mode == .snow || self.mode == .spin) else{return}
             if self.spatialStage==0 {
                 self.status="USB connected   ·   RGB + LiDAR"
-                if self.spatialTest {
+                if self.spatialTest && !self.cardsLive {
                     // Exercise real source teardown by changing to the RGB mode.
                     let seconds:Double=self.snowTest ? 60:((self.crystalTest || self.spinTest) ? 45:30)
                     DispatchQueue.main.asyncAfter(deadline:.now()+seconds) { [weak self] in
@@ -474,12 +475,12 @@ private struct SpinStats {
         },ended:{ [weak self] message in
             guard let self,self.token==ticket else{return}
             self.stop(message)
-            if self.spatialTest {print(message);fflush(stdout);exit(3)}
+            if self.spatialTest {print(message);fflush(stdout);if !self.cardsLive {exit(3)}}
         })
         DispatchQueue.main.asyncAfter(deadline:.now()+25) { [weak self] in
             guard let self,self.token==ticket,self.spatialStage==0 else{return}
             self.stop("No USB frames. Unlock the iPhone and check HardLight Test.")
-            if self.spatialTest {print(self.status);fflush(stdout);exit(4)}
+            if self.spatialTest {print(self.status);fflush(stdout);if !self.cardsLive {exit(4)}}
         }
     }
     func start(){

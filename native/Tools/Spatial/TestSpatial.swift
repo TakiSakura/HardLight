@@ -46,6 +46,7 @@ import simd
         let hands=[hand(480,1),hand(1440,-1)]
         let map=[Float](repeating:0.72,count:256*192)
         let confidence=[UInt8](repeating:2,count:map.count)
+        testCardRecovery(hands,k,map,confidence)
         var baseline=SpatialGesture(),live=SpatialGesture()
         baseline.tracker.flakeScale=1
         precondition(live.tracker.rapid && live.tracker.enhanced && live.tracker.flakeScale==1.25)

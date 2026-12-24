@@ -4,7 +4,7 @@ Spread your hands to draw a fan of cards. Turn one wrist and the cards twist alo
 
 HardLight is a real-time hand tracking and rendering project for Apple silicon. The Mac runs hand inference and draws the scene in Metal. For five of the seven modes, an iPhone supplies color and LiDAR depth over USB so your hands can pass in front of virtual objects.
 
-**1.2.3 · macOS 14+**  [Install](docs/installation.md) · [Architecture](docs/architecture.md) · [Gesture guide](native/README.md) · [Try Crystal in a browser](https://takisakura.github.io/HardLight/)
+**1.2.4 · macOS 14+**  [Install](docs/installation.md) · [Architecture](docs/architecture.md) · [Gesture guide](native/README.md) · [Try Crystal in a browser](https://takisakura.github.io/HardLight/)
 
 ![Cards turn from dark interlaced backs to silver faces as the fan opens along an arc](docs/media/cards.gif)
 

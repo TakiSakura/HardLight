@@ -9,7 +9,7 @@ struct CardDeal {
     private var count:Float=3
     private var previous:Float=0
     private var reveal:Float=1
-    mutating func step(_ span:Float,_ t:Double)->CardFan {
+    mutating func step(_ span:Float,_ t:Double,rejoining:Bool=false)->CardFan {
         // Ease into the three-card rest pose. A hard clamp makes the
         // middle card change velocity abruptly as the fan starts to open.
         let x=(span-0.308)/0.0415
@@ -18,6 +18,7 @@ struct CardDeal {
         let target=min(Float(CardFan.limit),3+(x<band ? ramp*ramp/(4*band):x))
         let elapsed=t-(time ?? t)
         defer {time=t;previous=span}
+        if rejoining && elapsed>=0.235 {return CardFan(count,reveal:reveal)}
         guard time != nil,elapsed>=0,elapsed<0.235 else {
             count=target;reveal=1
             return CardFan(count)
@@ -32,7 +33,7 @@ struct CardDeal {
         let drive:Float=valid ? smooth((speed-0.09)/0.55):0
         let follow=max(drive,smooth((abs(error)-0.065)/0.30))
         let rate:Float=14+235*follow
-        let limit=(30+70*drive)*dt
+        let limit=rejoining ? min(1,55*dt):(30+70*drive)*dt
         let delta=max(-limit,min(limit,error*(1-exp(-rate*dt))))
         count+=delta
         if abs(count-target)<0.0005 {count=target}
@@ -72,6 +73,45 @@ extension SpaceBezier {
     }
 }
 
+// A lost hand may return while the old fan is still fading. Preserve
+// the opacity outside the mesh cache so repeated gaps never compound it.
+private struct CardRecovery {
+    private var shown:CardLayout?
+    private var start:(layout:CardLayout,time:Double,alpha:Float)?
+    private var missing=false
+    private(set) var alpha:Float=1
+    var joining:Bool {start != nil}
+
+    mutating func update(_ tracker:inout SpatialTracker,_ k:MetricK,_ gain:Float,
+                         _ t:Double,_ gap:Double,_ paired:Bool)->Float? {
+        let live=paired && tracker.path != nil && !tracker.predicted
+        if !live {
+            missing=true
+            if gap>=0.235 {
+                alpha=min(alpha,max(0,1-Float((gap-0.235)/0.215)))
+                return nil
+            }
+        }
+        guard let path=tracker.path,let l=tracker.seatL,let r=tracker.seatR else{return nil}
+        var target=CardLayout(left:l,right:r,path:path,span:tracker.cardSpan ?? distance(path.a,path.d))
+        if live && missing {
+            if let shown,gap>=0.065 || alpha<1 {start=(shown,t,alpha)}
+            missing=false
+        }
+        if let source=start {
+            let weight=smooth(Float((t-source.time)/0.120))
+            if weight>=1 {start=nil;alpha=1}
+            else {
+                target=source.layout.toward(target,weight)
+                alpha=source.alpha+(1-source.alpha)*weight
+            }
+        }
+        shown=target
+        tracker.placeCards(target,k,gain,t)
+        return live ? target.span:nil
+    }
+}
+
 /// Both Spatial modes use a single wired RGB-D frame per step. No buffer pointers
 /// are retained. Create a new instance on a source or mode change.
 struct SpatialGesture {
@@ -79,6 +119,7 @@ struct SpatialGesture {
     var cards=false
     private var dealt:Double?
     private var deal=CardDeal()
+    private var recovery=CardRecovery()
     private var fan=CardFan(3)
     private var active:Bool {cards ? dealt != nil:rig != nil}
     private var rig:StackRig?
@@ -95,12 +136,16 @@ struct SpatialGesture {
                        _ confidence:UnsafePointer<UInt8>?,_ gain:Float)->Scene {
         let pair=DuoPair(hands)
         tracker.update(hands,pair,k,depth,confidence,t,gain,cards:cards)
-        if cards,let path=tracker.path {
-            let span=tracker.cardSpan ?? distance(path.a,path.d)
-            if !tracker.predicted {fan=deal.step(span,t)}
-            tracker.path=path.cardPath(k,gain,heldSpan:span)
+        if cards {
+            if !active || bursting {recovery=CardRecovery()}
+            if let span=recovery.update(&tracker,k,gain,t,active ? t-seen:0,pair != nil) {
+                fan=deal.step(span,t,rejoining:recovery.joining)
+            }
         }
-        let art=pose(pair,t)
+        var art=pose(pair,t)
+        if cards && recovery.alpha<1 {
+            for i in art.ice.indices {art.ice[i].style.y*=recovery.alpha}
+        }
         return Scene(video:frame,faces:art.thread,ice:art.ice)
     }
 
@@ -154,6 +199,7 @@ struct SpatialGesture {
                 cache=SnowArt()
                 template=SnowArt()
             }
+            if cards {return cache}
             var fade=cache
             let opacity=max(0,1-Float(t-seen-0.235)/0.215)
             for i in fade.ice.indices {fade.ice[i].style.y*=opacity}

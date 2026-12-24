@@ -6,8 +6,8 @@
 <key>CFBundleIdentifier</key><string>io.github.takisakura.HardLight</string>
 <key>CFBundleExecutable</key><string>HardLight</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>53</string>
-<key>CFBundleShortVersionString</key><string>1.2.3</string>
+<key>CFBundleVersion</key><string>54</string>
+<key>CFBundleShortVersionString</key><string>1.2.4</string>
 <key>CFBundleIconFile</key><string>HardLight.icns</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSCameraUsageDescription</key><string>HardLight tracks your hand gestures locally. Camera frames are not recorded or uploaded.</string>
