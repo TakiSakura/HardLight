@@ -6,7 +6,7 @@ Choose the simplest setup that supports the interaction you want.
 
 | Goal | Requirements |
 | --- | --- |
-| [Try Crystal in a browser](web.md) | A recent desktop Chrome or Edge browser. Camera optional. |
+| [Try Snowflake or Crystal in a browser](web.md) | A recent desktop Chrome or Edge browser. Camera optional. |
 | Preview all seven modes | Apple silicon Mac, macOS 14 or later, Xcode with the macOS SDK |
 | [Original webcam Snowflake](#original-webcam-snowflake) | Apple silicon Mac, macOS 14 or later, Xcode and a webcam |
 | Track hands in Stack or Duo | The Mac setup and an available video camera |

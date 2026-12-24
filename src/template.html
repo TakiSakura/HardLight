@@ -1,17 +1,20 @@
-<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>HardLight · Crystal Studio</title>
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>HardLight · Crystal & Snowflake</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#080e18;color:#eaf3ff;font:14px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;--a:#63e7ff;--mut:#8e9eb5;--line:#223044}button,select{font:inherit;color:inherit;cursor:pointer;border:none;background:none;border-radius:7px;padding:8px 12px;white-space:nowrap}button:hover,select:hover{background:#23334b;color:white}button:disabled{opacity:.35}button:focus-visible,input:focus-visible{outline:2px solid #75ddff}header,nav,.row,.modes,.player,.brand,.stage,.pair{display:flex;align-items:center}header,.row{justify-content:space-between}header{height:72px;border-bottom:1px solid var(--line);padding:0 3vw;background:#0c131f}.brand{gap:12px;font-size:19px;font-weight:650;letter-spacing:.4px}.brand small{font-weight:400;border-left:1px solid #334057;padding-left:16px;color:#a9b9cd;font-size:14px}.mono,output,small{font:12px ui-monospace,Menlo,monospace;letter-spacing:.5px;color:var(--mut)}svg{vertical-align:middle;flex-shrink:0}nav{gap:10px}nav button,.modes{border:1px solid #2c3a4f;background:#101b2b}main{display:grid;grid-template-columns:minmax(0,1fr) 345px;height:calc(100dvh - 72px);min-height:660px}article{min-width:0;display:flex;flex-direction:column}#view{position:relative;flex:1;min-height:380px;overflow:hidden;background:radial-gradient(ellipse at 50% 51%,#10243f,#091321 55%,#080f1a)}canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.toolbar{position:absolute;left:24px;right:24px;top:22px;pointer-events:none}.toolbar>*{pointer-events:auto}.modes{padding:3px;border-radius:9px}.modes button{color:#9faec3;font-size:13px}.modes .on,.on{background:#1b364b;color:#85edff}.tools{display:flex;gap:4px}#hint{position:absolute;bottom:20px;width:100%;text-align:center;font-size:12px;color:#8396b1;pointer-events:none}.info{padding:18px 28px 23px;border-top:1px solid var(--line);background:#0c1422}.info h2{font-size:19px;margin:0;letter-spacing:1px}.info p{font-size:14px;color:#a8b9ce;line-height:1.65;margin:8px 0 18px;min-height:23px}.player{gap:12px}.player button{padding:8px}.player #play{background:var(--a);color:#082132;border-radius:50%;width:38px;height:38px;flex:none}.player select{font:13px monospace;background:#172336;padding:8px}.player output{min-width:42px;text-align:right}aside{background:#101826;border-left:1px solid var(--line);padding:24px 21px;overflow:auto}h3{font-size:16px;margin:0}aside>div:first-child{margin:0 4px 16px}#steps{display:grid;gap:4px}.stage{gap:14px;padding:9px 11px;border-radius:10px;border:1px solid transparent;color:#9caec4;cursor:pointer}.stage.sel{border-color:#28546b;background:#112a3e;color:var(--a)}.stage:hover{background:#19283c}.stage button{padding:0;text-align:left;font-weight:550;color:#dce8f7;font-size:14px;background:transparent}.stage.sel button,.sel output,.accent{color:var(--a)}.control{flex:1;min-width:0}.stage small{margin-right:9px}input{display:block;appearance:none;background:transparent;width:100%;height:18px;margin:4px 0 0;cursor:pointer;min-width:0}input::-webkit-slider-runnable-track{height:4px;background:linear-gradient(to right,var(--fill,#52cfe6) var(--v),#2a394e var(--v));border-radius:4px}input::-webkit-slider-thumb{appearance:none;width:12px;height:12px;background:#dbf7ff;border-radius:50%;margin-top:-4px;box-shadow:0 0 0 2px #142b3e}input::-moz-range-track{height:4px;background:#384e69}input::-moz-range-progress{background:var(--a)}input::-moz-range-thumb{border:none;background:white;width:12px;height:12px;border-radius:50%}#track{flex:1;height:24px;margin:0}#track::-webkit-slider-runnable-track{height:6px;background:repeating-linear-gradient(90deg,transparent 0 calc(100% / 7 - 2px),#0c1422 calc(100% / 7 - 2px) calc(100% / 7)),linear-gradient(to right,#62deef var(--v),#2a394e var(--v))}#track::-webkit-slider-thumb{width:14px;height:14px}.wing{border-top:1px solid #263346;margin:16px 3px 0;padding-top:14px}.wing button{color:#92a7c1;font-size:12px;padding:5px}.pair{gap:15px;margin:10px 0}.pair label{flex:1;font-size:13px;color:#b6c7d9}.pair label+label{--fill:#999aff}.wing p{font-size:12px;color:#879ab2;line-height:1.6;margin-bottom:0}#pct{font-size:13px}.collapsed{display:none!important}
 @media(max-width:850px){main{grid-template-columns:1fr;height:auto}#view{height:51vh;flex:none;min-height:340px}aside{border:0;border-top:1px solid var(--line)}#steps{grid-template-columns:1fr 1fr}.info{padding:16px}.toolbar{left:12px;right:12px;top:12px}.tools button,.modes button{padding:7px;font-size:12px}.brand small{display:none}header{height:60px}.stage{gap:8px;padding:8px}.stage svg{display:none}.stage small{margin-right:4px}.player{gap:5px}.player button{padding:5px}.info p{min-height:45px}.stage button{font-size:13px}nav{gap:3px}nav button{font-size:12px;padding:7px}.brand{font-size:16px;gap:5px}}
 @media(max-width:455px){.toolbar{flex-wrap:wrap;gap:4px}.toolbar button{padding:6px 5px}.tools{gap:0}.toolbar{left:7px;right:7px}.stage{padding:6px 2px}.info{padding:12px}#view{min-height:355px}.player output{display:none}.stage small{display:none}aside{padding:15px}.tools button,.modes button{font-size:11px}}
 </style>
-<header><div class="brand"><svg width="32" height="38" viewBox="0 0 32 38" stroke="#6beaff" fill="#163553" stroke-width="1.4"><path d="M16 2 30 19 16 36 2 19Z"/><path d="M16 2 12 23 16 36M2 19 12 23 30 19" fill="#22739b"/></svg>HardLight <small>Crystal Studio</small></div><nav><button id="start">Play demo</button><button id="reset">Reset</button></nav></header>
+<header><div class="brand"><svg width="32" height="38" viewBox="0 0 32 38" stroke="#6beaff" fill="#163553" stroke-width="1.4"><path d="M16 2 30 19 16 36 2 19Z"/><path d="M16 2 12 23 16 36M2 19 12 23 30 19" fill="#22739b"/></svg>HardLight</div>
+<div class="effects" role="group" aria-label="Effect"><button id="chooseCrystal" aria-pressed="true">Crystal</button><button id="chooseSnow" aria-pressed="false">Snowflake</button></div><nav><button id="start">Play demo</button><button id="reset">Reset</button></nav></header>
 <main><article><div id="view"><canvas aria-label="Interactive 3D crystal. Drag to rotate."></canvas>
 <div class="toolbar row"><div class="modes"><button class="on">Glow</button><button>Two-tone</button><button>Wireframe</button></div><div class="tools"><button id="angle" title="Press V to switch between front and angled views">Angle</button><button id="front">Front</button></div></div>
 <div id="hint">Drag to rotate · Scroll to zoom · Double-click to reset the view</div></div>
 <div class="info"><div class="row"><h2 id="title"></h2><span class="mono accent" id="readout"></span></div><p id="note"></p>
 <div class="player"><button id="prev" title="Previous stage" aria-label="Previous stage">◀│</button><button id="play" aria-label="Play or pause">▶</button><button id="next" title="Next stage" aria-label="Next stage">│▶</button><input id="track" aria-label="Playback position" type="range" min="0" max="7000" step="1"><output id="pct"></output><select id="speed" aria-label="Playback speed"><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option></select></div></div></article>
-<aside><div class="row"><h3>Gesture sequence</h3><span class="mono">07 STAGES</span></div><div id="steps"></div>
+<aside><div class="row"><h3>Gesture sequence</h3><span class="mono" id="stageCount">07 STAGES</span></div><div id="steps"></div>
 <div class="wing"><div class="row"><h3>Wrist rotation</h3><button id="zero">Reset both</button></div><div class="pair"></div><p>Adjust each wrist during weaving, folding or sealing. Moving a slider at another stage jumps to weaving. A pulls and holds the crystal. B stretches the face and withdraws. Wrist rotation has less effect as the seam closes.</p></div>
+<section id="snowPanel" hidden><div id="snowSteps"></div>
+<div class="wing"><h3>Try it with your hands</h3><p>Start the camera and pinch with both hands near one side of the frame. Leave room to sweep across. Either hand can catch the snowflake.</p></div></section>
 </aside></main>
 <script>
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
@@ -38,6 +41,9 @@ l.querySelector('input').oninput=e=>{twist[i]=+e.target.value;seek(p<=3||p>=6?4:
 function range(input,val){input.value=val;input.style.setProperty('--v',100*(val-input.min)/(input.max-input.min)+'%')}
 let lastControls=-Infinity,shownStage=-1;
 function update(){
+ requestPaint();
+ if(live){camUI();if(!state.pendingPaint)draw();return}
+ if(snowMode)return snowUpdate();
  // Keep the timeline moving at screen refresh rate without rebuilding the sidebar each frame.
  const now=performance.now();
  if(playing&&shownStage===active&&now-lastControls<1000/30){draw();return}
@@ -48,21 +54,33 @@ function update(){
  $('readout').textContent=p>=6?'5 vertices · 9 edges · 6 faces':p>=3?'2 cones · 6 faces':p>1?'Light membrane':'Light thread';
  range($('track'),Math.round(p*1000));$('pct').textContent=Math.round(p*100/7)+'%';$('play').textContent=playing?'Ⅱ':'▶';draw()
 }
-function seek(x,i){playing=false;p=clamp(x,0,7);active=i??clamp(Math.ceil(p)-1,0,6);update()}
-$('track').oninput=e=>seek(e.target.value/1000);$('prev').onclick=()=>seek(Math.max(0,Math.ceil(p)-1));$('next').onclick=()=>seek(Math.floor(p)+1);
+function seek(x,i){playing=false;if(snowMode){p=clamp(x,0,7.2);update();return}p=clamp(x,0,7);active=i??clamp(Math.ceil(p)-1,0,6);update()}
+$('track').oninput=e=>seek(e.target.value/1000);$('prev').onclick=()=>snowMode?snowSkip(-1):seek(Math.max(0,Math.ceil(p)-1));$('next').onclick=()=>snowMode?snowSkip(1):seek(Math.floor(p)+1);
 let last=0,raf;
-function frame(now){if(!playing)return;p=Math.min(7,p+Math.min(70,now-last)/2600*parseFloat($('speed').value));last=now;active=clamp(Math.ceil(p)-1,0,6);if(p===7)playing=false;update();if(playing)raf=requestAnimationFrame(frame)}
-function play(){if(playing){playing=false;update();return}if(p===7)p=0;playing=true;last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)}
+function frame(now){
+ if(!playing)return;
+ const delta=Math.min(70,now-last)*parseFloat($('speed').value);
+ last=now;
+ if(snowMode)p=(p+delta/1000)%7.2;
+ else{
+  p=Math.min(7,p+delta/2600);
+  active=clamp(Math.ceil(p)-1,0,6);
+  if(p===7)playing=false;
+ }
+ update();
+ if(playing)raf=requestAnimationFrame(frame)
+}
+function play(){if(playing){playing=false;update();return}if(p===(snowMode?7.2:7))p=0;playing=true;last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)}
 $('play').onclick=play;$('start').onclick=()=>{seek(0);play()};$('zero').onclick=()=>{twist=[0,0];update()};
 const modes=[...document.querySelectorAll('.modes button')];
-function setMode(i){mode=i;modes.forEach((b,j)=>b.classList.toggle('on',i==j));draw()}
+function setMode(i){mode=i;requestPaint();modes.forEach((b,j)=>b.classList.toggle('on',i==j));draw()}
 modes.forEach((b,i)=>b.onclick=()=>setMode(i));
 function front(){yaw=pitch=0;zoom=1;draw()}
 $('angle').onclick=()=>{yaw=-.57;pitch=.53;zoom=1;draw()};$('front').onclick=canvas.ondblclick=front;$('reset').onclick=()=>{twist=[0,0];front();setMode(0);seek(0)};
-window.onkeydown=e=>{if(['INPUT','SELECT','BUTTON'].includes(e.target.tagName)&&e.key!=='v')return;if(e.key==='v'){if(yaw||pitch)front();else $('angle').click()}if(e.code==='Space'){e.preventDefault();play()}if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(p+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?.1:.01))}};
-let drag;canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,yaw,pitch];canvas.setPointerCapture(e.pointerId)};
-canvas.onpointermove=e=>{if(drag){yaw=drag[2]+(e.clientX-drag[0])*.009;pitch=clamp(drag[3]+(e.clientY-drag[1])*.009,-1.55,1.55);draw()}};
-canvas.onlostpointercapture=canvas.onpointerup=()=>drag=null;canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0015),.45,2.7);draw()};
+window.onkeydown=e=>{if(['INPUT','SELECT','BUTTON'].includes(e.target.tagName)&&e.key!=='v')return;if(!snowMode&&e.key==='v'){if(yaw||pitch)front();else $('angle').click()}if(e.code==='Space'){e.preventDefault();play()}if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(p+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?.1:.01))}};
+let drag;canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,yaw,pitch];canvas.setPointerCapture(e.pointerId);if(snowMode)snowScrub(e)};
+canvas.onpointermove=e=>{if(drag){if(snowMode)return snowScrub(e);yaw=drag[2]+(e.clientX-drag[0])*.009;pitch=clamp(drag[3]+(e.clientY-drag[1])*.009,-1.55,1.55);draw()}};
+canvas.onlostpointercapture=canvas.onpointerup=()=>drag=null;canvas.onwheel=e=>{if(snowMode)return;e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0015),.45,2.7);draw()};
 // Local coordinates: +y up. Both fans use the same rim basis and opposite winding.
 function geometry(t,wrists){
  const lift=ease(t),spread=ease(t-1),grip=ease(t-2),open=ease((t-3)*1.4),bloom=ease((t-3.17)/.83);
@@ -174,6 +192,7 @@ function solid(faces){
 }
 function draw(){
  if(!W)return;
+ if(snowMode)return drawSnow();
  if(live){
   ctx.clearRect(0,0,W,H);
   if(!state.pose||state.hide){afterglow();skeleton();return}
@@ -214,5 +233,6 @@ function draw(){
  }
 }
 function resize(){let r=canvas.getBoundingClientRect();W=r.width;H=r.height;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);img=depth=rgba=null;buffer.width=buffer.height=1;ctx.setTransform(dpr,0,0,dpr,0,0);renderGrid();update()}
+/* WEB_MODULES */
 new ResizeObserver(resize).observe(canvas);resize()
 </script></html>

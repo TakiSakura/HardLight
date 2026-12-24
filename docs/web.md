@@ -1,8 +1,8 @@
-# Crystal for the web
+# Snowflake and Crystal for the web
 
-[**Try HardLight in your browser**](https://takisakura.github.io/HardLight/)
+[**Grow a snowflake**](https://takisakura.github.io/HardLight/snowflake/) · [**Fold a crystal**](https://takisakura.github.io/HardLight/)
 
-Pinch a thread of light between your fingers, stretch it into a triangle, then turn your wrists to fold it into a translucent blue crystal. Balance it on your palm and close your fist to make it disappear.
+Switch between **Snowflake** and **Crystal** at the top of the page. You can change effects while the camera is running. Each switch starts a fresh gesture.
 
 ![A translucent cyan crystal with softly glowing edges in the HardLight preview](../preview.png)
 
@@ -10,11 +10,24 @@ Pinch a thread of light between your fingers, stretch it into a triangle, then t
 
 Open the [live demo](https://takisakura.github.io/HardLight/) in a recent desktop version of Chrome or Edge. The first load downloads about 24 MB, including the hand tracking model.
 
-- **Preview without a camera** — Select **Preview**. Drag to rotate the crystal and scroll to zoom. Use the timeline to study the gestures.
+- **Preview without a camera** — Select **Play demo** or scrub the timeline. Drag across Snowflake to replay the growth and shatter. In Crystal, drag to rotate and scroll to zoom.
 - **Use your hands** — Select **Start camera** and allow camera access. Choose a camera in the side panel and keep both hands and wrists in view. Select **Stop camera** to release the camera.
 - **Run offline** — Choose **Code → Download ZIP**, extract it and open `HardLight.html`. The model and runtime are embedded in that file.
 
-## Gesture guide
+## Snowflake
+
+This is the original [0.5.21 webcam sequence](https://github.com/TakiSakura/HardLight/tree/snowflake), the 22nd iteration. Stand near the center and start with your hands near one side of the picture to leave room for the chain.
+
+1. **Pinch** your thumb and index finger together on each hand.
+2. **Draw** by pulling the two pinches apart. The branches grow with the distance between your hands. Bring them closer to reverse the growth.
+3. **Bloom** completes when the two pinches are about four palm widths apart. Release and hold one open palm over the center of the snowflake.
+4. **Sweep** that palm sideways past the edge. The first snowflake turns onto the arc as you move.
+5. **Chain** the snowflakes by continuing across the frame. Once the arc locks, moving back retracts the chain along the same path. Each flake finishes growing its side branches as the next axis reaches full length.
+6. **Shatter** by pausing with the chain extended and making a tight fist. The sequence resets automatically. Press **Space** to restart at any time.
+
+The browser uses the center of the frame as a proxy for the torso. It relies on MediaPipe hand landmarks and briefly holds a missing contact during a draw. It does not use the Mac app’s image patch tracker or iPhone depth data. WebGL 2 renders the facets and glow. A simpler Canvas 2D version runs when WebGL 2 is unavailable.
+
+## Crystal
 
 In the mirrored view, the hand on the right starts as **A** and the hand on the left as **B**. Select **Swap A / B** to swap roles. Press **Space** to restart.
 
@@ -47,6 +60,7 @@ Edit the files in `src/`. Python 3 builds the standalone HTML, and Node.js 18 or
 python3 src/build.py
 node src/test-camera.cjs
 node src/test-tracking.cjs
+node src/test-snow.cjs
 ```
 
 The build overwrites `HardLight.html`. Commit the rebuilt file with your source changes. GitHub Pages serves the root of `main`, where `index.html` opens the standalone demo.
@@ -56,6 +70,8 @@ The build overwrites `HardLight.html`. Commit the rebuilt file with your source 
 | `template.html`, `camera.css`, `panel` | Preview, controls and camera panel |
 | `capture.js`, `worker.js` | Frame capture, scheduling and inference |
 | `camera.js`, `contacts.js` | Hand assignment, gesture transitions, fingertip stabilization and recovery |
+| `snow.js`, `snow-ui.js`, `snow.css` | Snowflake gestures, arc geometry, demo timeline and controls |
+| `snow-render.js`, `snow.vert`, `snow.frag` | Instanced WebGL 2 rendering, growth, glow and Canvas fallback |
 | `prism.js`, `optics.js` | Crystal facets, edge glow and finger occlusion |
 
 ## Third-party components

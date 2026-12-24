@@ -486,11 +486,12 @@ function skeleton(){
  let list=s.hands.length?(pose?[pose.A,pose.B]:s.hands):s.seen;
  list.forEach((v,i)=>{
  if(!v)return;
- let pts=v.pts.map(mapped);if(s.i>=1&&s.i<=4){pts[4]=mapped(v.tips[0]);pts[8]=mapped(v.tips[1]);if(s.i>=3){pts[12]=mapped(v.tri[1]);pts[20]=mapped(v.tri[2])}}let c=s.hands.length?(i?'#bcafff':'#68efff'):'#ffffff';
+ let pts=v.pts.map(mapped);if(!snowMode&&s.i>=1&&s.i<=4){pts[4]=mapped(v.tips[0]);pts[8]=mapped(v.tips[1]);if(s.i>=3){pts[12]=mapped(v.tri[1]);pts[20]=mapped(v.tri[2])}}let c=s.hands.length?(i?'#bcafff':'#68efff'):'#ffffff';
  for(let chain of links)for(let j=1;j<chain.length;j++)line(pts[chain[j-1]],pts[chain[j]],c+'94',1.6);
  })
 }
 function camUI(){
+ if(snowMode)return snowLiveUI();
  let s=state;
  const now=performance.now();
  if(s.pendingPaint&&s.uiStage===s.i&&now-s.uiTime<50)return;
@@ -511,7 +512,7 @@ function camUI(){
  $('metrics').textContent=s.i===7?'Pinch both hands at chest level to start again.':s.hands.length?s.hands.map((v,i)=>v?(i?'B':'A')+' · '+(s.i<=1?(s.pin[i]?'pinched':'open'):v.curl>.82?'fist':v.gap<.48?'pinched':'spread'):'').filter(Boolean).join(' · ')+(s.i===3&&s.wide?' · Fully extended':s.i===4?' · Fold '+Math.round(s.fold*100)+'%':s.i===5?(s.seal<1?' · Seal '+Math.round(s.seal*100):' · Transfer '+Math.round(s.hand*100))+'%':''):'Keep your fingers clearly visible against the background.';
 }
 $('guide').innerHTML=names.map((n,i)=>'<div><small>0'+(i+1)+'</small>'+n+'</div>').join('');
-$('reset').onclick=()=>{if(live){fresh();state.msg='Bring both hands into view and pinch again.';update()}else manualReset()};
+$('reset').onclick=()=>{if(live){fresh();state.msg=snowMode?'':'Bring both hands into view and pinch again.';update()}else if(snowMode)seek(snowStages[4][3]);else manualReset()};
 $('bones').onclick=()=>{debug=!debug;$('bones').classList.toggle('on',debug);draw()};
 $('swap').onclick=()=>{side*=-1;$('livePanel').querySelector('p').textContent='Start with A on the '+(side===1?'right':'left')+' and B on the opposite side. Pinch again after swapping. A holds the finished crystal.';$('reset').click()};
 function clean(){
@@ -535,6 +536,9 @@ function watchWorker(id,target,ms){
  timeoutId=setTimeout(()=>{
    if(id===session&&worker===target)target.onerror({message:'Tracking timed out'})
  },ms)
+}
+function visionAssets(){
+ return {task:decode('task'),loader:decode('loader'),bundle:decode('bundle'),wasm:decode('wasm')};
 }
 function launchModel(id,pump,delegate){
  backend=delegate;
@@ -578,8 +582,8 @@ function launchModel(id,pump,delegate){
    pump();
    ingest(d.hands,video.videoWidth/video.videoHeight,d.t)
  };
- const assets={task:decode('task'),loader:decode('loader'),bundle:decode('bundle'),wasm:decode('wasm')};
- initEdgeTracker(workerUrl,assets);
+ const assets=visionAssets();
+ if(!snowMode)initEdgeTracker(workerUrl,assets);
  target.postMessage({init:true,delegate,...assets},Object.values(assets).map(v=>v.buffer));
  watchWorker(id,target,20000)
 }
@@ -817,6 +821,7 @@ function presentMotion(s){
  return raw
 }
 function ingest(hands,aspect,time){
+ if(snowMode)return snowInput(hands,aspect,time);
  const s=state,oldT=s.prevT;
  const prev=s.wide&&s.i<=6&&s.pose?presentMotion(s):null;
  s.lockFrame=s.i===4?prev:null;

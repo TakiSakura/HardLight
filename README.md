@@ -2,13 +2,13 @@
 
 Draw a snowflake with two pinches, fan out a deck of cards or fold a crystal between your hands. HardLight tracks your hands and renders the effects locally.
 
-[Try Crystal in your browser](https://takisakura.github.io/HardLight/) · [Install on Mac](docs/installation.md) · [Gesture guide](native/README.md) · [Architecture](docs/architecture.md)
+[Try Snowflake](https://takisakura.github.io/HardLight/snowflake/) · [Try Crystal](https://takisakura.github.io/HardLight/) · [Install on Mac](docs/installation.md) · [Gesture guide](native/README.md) · [Architecture](docs/architecture.md)
 
 ## Choose a version
 
 | What you want to try | Where to start | Live input |
 | --- | --- | --- |
-| Crystal in a browser | [Web demo](https://takisakura.github.io/HardLight/) · [Controls](docs/web.md) | Webcam or interactive preview |
+| Snowflake and Crystal in a browser | [Snowflake](https://takisakura.github.io/HardLight/snowflake/) · [Crystal](https://takisakura.github.io/HardLight/) · [Controls](docs/web.md) | Webcam or interactive preview |
 | The original Snowflake chain and Crystal on Mac | [`snowflake` branch](https://github.com/TakiSakura/HardLight/tree/snowflake) · [Build instructions](docs/installation.md#original-webcam-snowflake) | Webcam only |
 | All seven native modes on Mac | [`main` · 1.6.5](docs/installation.md#build-the-mac-app) | Webcam for Stack and Duo. Wired iPhone for the other five modes. |
 
@@ -75,7 +75,7 @@ A small change in wrist angle can move the middle of a long fan by several centi
 | [Installation](docs/installation.md) | Mac build, iPhone signing, USB pairing and troubleshooting |
 | [Technical guide](docs/architecture.md) | Frame layout, tracking, pose estimation, occlusion and tests |
 | [Native guide](native/README.md) | Gestures, shortcuts, performance counters and [version history](native/README.md#version-history) |
-| [Web guide](docs/web.md) | Standalone Crystal build, camera permissions and browser tests |
+| [Web guide](docs/web.md) | Standalone Crystal and Snowflake build, camera permissions and browser tests |
 | [Snowflake development log](docs/snowflake.md) | How the chain interaction evolved across 22 builds |
 
 ## Model and runtime credits

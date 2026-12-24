@@ -1,0 +1,25 @@
+.effects{display:flex;gap:2px;padding:3px;background:#08111f;border:1px solid #26394e;border-radius:10px}
+.effects button{font-size:13px;font-weight:550;color:#a2b3c8;padding:7px 14px}
+.effects [aria-pressed=true]{background:#1b3b50;color:#84edff}
+header{gap:20px}
+header nav{margin-left:auto}
+.snow :is(.toolbar,#steps,#study,#prism,#swap),.snow aside>.wing,.snow label:has(#mask){display:none}
+.snow:not(.live) canvas{cursor:ew-resize}
+#snowSteps{display:grid;gap:4px}
+.snow #hint{max-width:94%;white-space:normal;text-align:center}
+@media(max-width:1040px){
+ header{gap:9px;padding-inline:12px}
+ header nav{gap:4px}
+ header nav button,.effects button{padding:7px 8px;font-size:12px}
+}
+@media(max-width:850px){
+ #snowSteps{grid-template-columns:1fr 1fr}
+ header .brand{font-size:0;gap:0}
+}
+@media(max-width:700px){
+ header{flex-wrap:wrap;justify-content:center;height:auto;gap:6px;padding:8px}
+ header nav{flex-basis:100%;margin:0}
+ header nav button{font-size:11px;padding:7px 5px}
+ .effects button{padding:6px 18px}
+}
+@media(max-width:365px){#snowSteps{grid-template-columns:1fr}}

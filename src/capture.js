@@ -23,7 +23,7 @@ const widths=[768,960,1280];
 let level,slow,fast;
 function tuneAnalysis(ms,count){
  if(backend!=='GPU')return;
- const weaving=state.i===3||state.i===4;
+ const weaving=!state.snow&&(state.i===3||state.i===4);
  if(weaving&&level>1)level=1;
  slow=ms>16.5&&count===2?slow+1:Math.max(0,slow-1);
  fast=ms<12&&count===2?fast+1:0;
@@ -62,7 +62,7 @@ function paintLoop(now){
  const c=live&&state.contacts,v=live&&state.tween;
  // Always draw the final point of a transition, even if a display tick was skipped.
  const end=Math.max(c?c.begin+(c.predict?73:c.ms):0,v?v.time+v.ms:0);
- const animate=!live||state.dirty||state.extinction&&mode===0||state.pose&&!state.hide&&(
+ const animate=!live||state.dirty||state.snow?.i===5||state.extinction&&mode===0||state.pose&&!state.hide&&(
    (state.renderedAt||0)<end||mode===0&&state.i>=5);
  // Never defer a new measurement. When inference is behind, skip only
  // intermediate light-effect frames to leave GPU time for hand tracking.
