@@ -1,6 +1,8 @@
 # Snowflake development log
 
-Originally released as 0.5.0–0.5.21. See the [version history](../native/README.md#version-history) for the full mapping.
+[Build the webcam version](installation.md#original-webcam-snowflake) · [View the original source](https://github.com/TakiSakura/HardLight/tree/snowflake) · [See the current LiDAR version](../native/README.md#snowflake)
+
+The original releases used 0.5.0–0.5.21. The [project timeline](../native/README.md#version-history) groups these same builds under 0.3.x.
 
 **22 native builds · 0.3.0–0.3.21 · December 23, 2026**
 
@@ -60,4 +62,4 @@ The first build had the full gesture sequence. The next 21 iterations focused on
 | 0.3.20 | Separated the main axis from the four side branches. Only the axial leaves grew during the first diameter of travel. The branches then opened over the next 0.6 diameters. |
 | 0.3.21 | Started the side branches at **82%** of the current axis. They now unfold over **1.18 flake diameters** and finish just as the next axis reaches full length. A short pull beyond the final tip completes the last flake. |
 
-The [Swift gesture and geometry code](../native/Snow.swift) maps hand movement to growth. The [Metal shader](../native/Light.metal) draws the branches and facets. [Snowflake tests](../native/Tools/TestSnow.swift) check reversal, shared tips and the timing of branch growth using offscreen renders.
+The [original Swift gesture and geometry code](https://github.com/TakiSakura/HardLight/blob/snowflake/native/Snow.swift) maps hand movement to growth. The [Metal shader](https://github.com/TakiSakura/HardLight/blob/snowflake/native/Light.metal) draws the branches and facets. [Snowflake tests](https://github.com/TakiSakura/HardLight/blob/snowflake/native/Tools/TestSnow.swift) check reversal, shared tips and the timing of branch growth using offscreen renders.

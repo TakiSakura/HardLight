@@ -1,21 +1,32 @@
 # HardLight
 
-Spread your hands to draw a fan of cards. Turn one wrist and the cards twist along a curve between your palms. Close your right fist to shatter the fan.
+Draw a snowflake with two pinches, fan out a deck of cards or fold a crystal between your hands. HardLight tracks your hands and renders the effects locally.
 
-HardLight is a real-time hand tracking and rendering project for Apple silicon. The Mac runs hand inference and draws the scene in Metal. For five of the seven modes, an iPhone supplies color and LiDAR depth over USB so your hands can pass in front of virtual objects.
+[Try Crystal in your browser](https://takisakura.github.io/HardLight/) · [Install on Mac](docs/installation.md) · [Gesture guide](native/README.md) · [Architecture](docs/architecture.md)
 
-**1.6.5 · macOS 14+**  [Install](docs/installation.md) · [Architecture](docs/architecture.md) · [Gesture guide](native/README.md) · [Try Crystal in a browser](https://takisakura.github.io/HardLight/)
+## Choose a version
 
-Use [Latency and gesture replay](native/README.md#latency-and-gesture-replay) to time each stage and compare solver settings on the same motion.
+| What you want to try | Where to start | Live input |
+| --- | --- | --- |
+| Crystal in a browser | [Web demo](https://takisakura.github.io/HardLight/) · [Controls](docs/web.md) | Webcam or interactive preview |
+| The original Snowflake chain and Crystal on Mac | [`snowflake` branch](https://github.com/TakiSakura/HardLight/tree/snowflake) · [Build instructions](docs/installation.md#original-webcam-snowflake) | Webcam only |
+| All seven native modes on Mac | [`main` · 1.6.5](docs/installation.md#build-the-mac-app) | Webcam for Stack and Duo. Wired iPhone for the other five modes. |
 
-![Three silver emblems on matching blue cards](docs/media/cards-1.6.png)
+Both Mac versions require Apple silicon and macOS 14 or later. You can preview every native mode without a camera.
 
-*Three card faces rendered by Metal. All three share the same frame and reverse. Switch between Blue and Pink in the Cards controls.*
+## Cards in 1.6.5
 
-## Try it
+Spread your hands to open the fan. Turn either wrist to tilt the cards, then close your right fist to shatter them. Switch between **Blue** and **Pink** without interrupting the gesture.
 
-- **Browser** — Open the [Crystal demo](https://takisakura.github.io/HardLight/) and select **Preview**. Drag to rotate, scroll to zoom, or use the timeline to inspect a gesture.
-- **Mac** — Build from source with Xcode installed. Select any mode to see its preview without granting camera access.
+| Blue | Pink |
+| --- | --- |
+| ![Three silver emblems on blue cards](docs/media/cards-1.6.png) | ![The same emblems on rose cards with glowing edges](docs/media/cards-pink-1.6.5.png) |
+
+The Mac runs hand tracking and draws the scene in Metal. The iPhone sends color and LiDAR depth over USB so your fingers can pass in front of the cards. Use [latency monitoring and gesture replay](native/README.md#latency-and-gesture-replay) to inspect a frame or compare settings on the same motion.
+
+## Build the current Mac app
+
+Install Xcode, open it once, then run the following in a local folder outside iCloud Drive.
 
 ```sh
 git clone https://github.com/TakiSakura/HardLight.git
@@ -26,7 +37,7 @@ open native/build/HardLight.app
 
 For your first live session, choose **Stack** and click **Start camera**. To try **Cards**, [install the iPhone companion](docs/installation.md#install-the-iphone-companion) first. The USB launcher currently selects exactly one paired iPhone 16 Pro Max.
 
-## Seven native modes
+## Seven native modes on main
 
 | Mode | Live input | Gesture |
 | --- | --- | --- |

@@ -8,12 +8,15 @@ Choose the simplest setup that supports the interaction you want.
 | --- | --- |
 | [Try Crystal in a browser](web.md) | A recent desktop Chrome or Edge browser. Camera optional. |
 | Preview all seven modes | Apple silicon Mac, macOS 14 or later, Xcode with the macOS SDK |
+| [Original webcam Snowflake](#original-webcam-snowflake) | Apple silicon Mac, macOS 14 or later, Xcode and a webcam |
 | Track hands in Stack or Duo | The Mac setup and an available video camera |
 | Track hands in the five RGB-D modes | The Mac setup, iPhone 16 Pro Max, USB 3 data cable, Xcode with iOS support and an Apple account for development signing |
 
 The iPhone project targets iOS 17 or later. Use an Xcode version that supports the iOS version on your device. The [device selector](../native/Spatial/SpatialUSB.swift) checks the exact phone model. Other LiDAR devices will fail that check.
 
 ## Build the Mac app
+
+These instructions build `main`. For the original webcam chain, jump to [Original webcam Snowflake](#original-webcam-snowflake).
 
 Open Xcode once to finish installing its components. In Terminal, use a local directory outside cloud-synced folders.
 
@@ -30,9 +33,23 @@ Keep the full checkout. The [build script](../native/build.sh) copies the licens
 
 The app opens in **Stack**. Switch to **Cards** to see the animated preview. For a live RGB test, return to **Stack**, select your camera, click **Start camera** and grant video access. Pinch with both hands and pull apart. Press **Space** to reset.
 
+## Original webcam Snowflake
+
+With Xcode installed, you can play the original pinch, sweep and shatter sequence with a webcam on the [`snowflake` branch](https://github.com/TakiSakura/HardLight/tree/snowflake). It also includes the webcam version of Crystal. This command builds it in a separate folder so your checkout of `main` stays intact.
+
+```sh
+cd ~
+git clone --branch snowflake --single-branch https://github.com/TakiSakura/HardLight.git HardLight-Webcam
+cd HardLight-Webcam
+bash native/build.sh
+open native/build/HardLight.app
+```
+
+Choose **Snowflake**, select a camera and click **Start camera**. See the [original gestures](https://github.com/TakiSakura/HardLight/blob/snowflake/native/README.md#snowflake) and [22-build development log](snowflake.md). The app reports its original version, 0.5.21. The project timeline lists the same build as 0.3.21.
+
 ## Install the iPhone companion
 
-Skip this section for previews, Stack and Duo. Run the following from the repository root.
+Skip this section for previews, the webcam branch, Stack and Duo. Run the following from the repository root.
 
 ```sh
 xcrun --find devicectl

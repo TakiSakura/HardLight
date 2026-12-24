@@ -88,6 +88,8 @@ Duo uses 58% of the camera width as the reference span for its perspective curve
 
 The solver balances vertical loads at the joints and finds the length that reaches the right palm. The partly drawn flake supplies the remaining length. This is a quasi-static model with a damped response to changes in tension. Gravity acts downward in the camera image. Tension is estimated from palm separation, and the app does not measure physical forces.
 
+<a id="snowflake"></a>
+
 ### Snowflake · wired RGB and LiDAR
 
 1. Connect the phone as described under Spatial. Choose **Snowflake** and **Start USB**. Keep both shoulders, your upper chest and your hands in the frame. The camera-free preview shows the gesture sequence.
@@ -157,7 +159,9 @@ No audio or RGB images are included. A take contains relative timestamps, hand l
 
 ## Version history
 
-Each new feature series starts at patch zero. The original macOS build numbers stay unchanged.
+The table includes local experiments as well as public builds. Transfer and Deck were retired. Each new feature series starts at patch zero. The original macOS build numbers stay unchanged.
+
+The [webcam branch](https://github.com/TakiSakura/HardLight/tree/snowflake) preserves build 27 under its original label, 0.5.21. Follow the [webcam instructions](../docs/installation.md#original-webcam-snowflake) to run it. The [1.2.3 animation](../docs/media/cards.gif) shows the earlier Cards design before the three emblems were introduced.
 
 | Series | Milestone | Previous release labels | Build numbers |
 |---|---|---|---|
