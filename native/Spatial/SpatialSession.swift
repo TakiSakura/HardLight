@@ -1,4 +1,5 @@
 import Foundation
+import QuartzCore
 import CoreImage
 import Metal
 
@@ -14,7 +15,7 @@ struct SpatialOptions:Equatable {
 // The RGB image, depth, calibration and tracking state always belong to
 // the same capture. No pointer into the USB packet escapes withUnsafeBytes.
 struct SpatialFrame {
-    let scene:Scene
+    var scene:Scene
     let packet:Data
     let shield:[Float]?
     let z:Float
@@ -37,6 +38,9 @@ struct SpatialFrame {
     var measuredJoints=0
     var filtered:CrystalSurface?
     var foldProfile:[UInt8]?
+    var observations=[Hand]()
+    var shoulder:ShoulderFrame?
+    var timing:FrameTime?
     func upload(to renderer:Renderer) {
         guard masked else {renderer.updateOcclusion(nil,nil,0);return}
         if let filtered {
@@ -48,9 +52,8 @@ struct SpatialFrame {
             return
         }
         packet.withUnsafeBytes { raw in
-            let base=raw.baseAddress!
-            let depth=base.advanced(by:SpatialDecoder.rgbBytes).assumingMemoryBound(to:Float.self)
-            let q=base.advanced(by:SpatialDecoder.calibration+16).assumingMemoryBound(to:UInt8.self)
+            let depth=raw.baseAddress!.advanced(by:raw.count-SpatialDecoder.depthBytes).assumingMemoryBound(to:Float.self)
+            let q=raw.baseAddress!.advanced(by:raw.count-256*192).assumingMemoryBound(to:UInt8.self)
             renderer.updateOcclusion(depth,q[0]==255 ? nil:q,z,shield)
         }
     }
@@ -61,14 +64,11 @@ final class SpatialDecoder {
     static let rgbBytes=width*height*3/2
     static let calibration=rgbBytes+256*192*4
     static let bytes=calibration+16+256*192
+    static let depthBytes=bytes-rgbBytes
     private let model:Tracker
-    private var gesture=SpatialGesture()
-    private var snow=SpatialSnow()
-    private var crystal=CrystalTracking()
-    private var stability=CrystalStability()
+    private var solver=SpatialSolver()
     private let yuv:CVPixelBuffer
     private let pool:CVPixelBufferPool
-    private var shield=HandShield()
     var options=SpatialOptions()
     init(_ device:MTLDevice,_ resources:URL)throws {
         model=try Tracker(device:device,url:resources.appendingPathComponent("Landmarks.mlmodelc"))
@@ -85,10 +85,8 @@ final class SpatialDecoder {
         pool=newPool
     }
     func reset(){
-        model.previous=[];gesture=SpatialGesture()
-        snow=SpatialSnow()
-        crystal=CrystalTracking(swap:options.swapped)
-        stability=CrystalStability()
+        model.previous=[]
+        solver=SpatialSolver(options)
     }
     private func convert(_ p:UnsafeRawPointer)throws->CVPixelBuffer {
         guard CVPixelBufferLockBaseAddress(yuv,[])==kCVReturnSuccess else{throw StartError.unsupported}
@@ -106,26 +104,51 @@ final class SpatialDecoder {
         model.context.render(CIImage(cvPixelBuffer:yuv),to:output)
         return output
     }
-    func decode(_ data:Data,_ t:Double)throws->SpatialFrame {
+    func decode(_ data:Data,_ t:Double,_ stamp:FrameTime)throws->SpatialFrame {
         guard data.count==Self.bytes,t.isFinite else {throw StartError.unsupported}
-        return try data.withUnsafeBytes { raw in
-            let p=raw.baseAddress!
-            let intrinsics=p.advanced(by:Self.calibration).loadUnaligned(as:SIMD4<Float>.self)
+        let video=try data.withUnsafeBytes {try convert($0.baseAddress!)}
+        var trace=stamp
+        trace.inference=CACurrentMediaTime()
+        let hands=try model.track(video,duoTime:t)
+        trace.tracked=CACurrentMediaTime()
+        var result=try solver.solve(data,t,hands,video,options)
+        trace.solved=CACurrentMediaTime()
+        result.timing=trace
+        return result
+    }
+}
+
+// Shared by the live decoder and offline replay. The latter has only the
+// optical depth, calibration and confidence tail, never camera pixels.
+final class SpatialSolver {
+    private var gesture=SpatialGesture()
+    private var snow=SpatialSnow()
+    private var crystal=CrystalTracking()
+    private var stability=CrystalStability()
+    private var shield=HandShield()
+    init(_ options:SpatialOptions=SpatialOptions()) {
+        crystal=CrystalTracking(swap:options.swapped)
+    }
+    func solve(_ data:Data,_ t:Double,_ hands:[Hand],_ video:CVPixelBuffer?,
+               _ options:SpatialOptions,_ shoulder:ShoulderFrame?=nil)throws->SpatialFrame {
+        guard data.count==SpatialDecoder.bytes || data.count==SpatialDecoder.depthBytes,
+              t.isFinite else {throw StartError.unsupported}
+        var result=try data.withUnsafeBytes { raw -> SpatialFrame in
+            let p=raw.baseAddress!.advanced(by:raw.count-SpatialDecoder.depthBytes)
+            let intrinsics=p.advanced(by:256*192*4).loadUnaligned(as:SIMD4<Float>.self)
             guard let k=MetricK(intrinsics) else {throw StartError.unsupported}
-            let video=try convert(p)
-            let hands=try model.track(video,duoTime:t)
-            let map=p.advanced(by:Self.rgbBytes).assumingMemoryBound(to:Float.self)
-            let q=p.advanced(by:Self.calibration+16).assumingMemoryBound(to:UInt8.self)
+            let map=p.assumingMemoryBound(to:Float.self)
+            let q=p.advanced(by:256*192*4+16).assumingMemoryBound(to:UInt8.self)
             if options.mode == .snow || options.mode == .spin {
                 let surface=stability.update(map,q[0]==255 ? nil:q,t)
                 let scene=surface.z.withUnsafeBufferPointer { zs in
                     surface.q.withUnsafeBufferPointer { qs in
-                        snow.step(hands,t,video,zs.baseAddress!,k,qs.baseAddress,options)
+                        snow.step(hands,t,video,zs.baseAddress!,k,qs.baseAddress,options,shoulderSample:shoulder)
                     }
                 }
                 let masked=options.occlude && snow.reference>0
                 let mask=stability.hand(masked ? snow.shield:nil)
-                return SpatialFrame(scene:scene,packet:Data(),shield:mask,z:snow.reference,
+                return SpatialFrame(scene:scene,packet:data,shield:mask,z:snow.reference,
                                     controls:snow.controls,pose:snow.status,stage:snow.phase.rawValue+1,
                                     hands:snow.count,masked:masked,snowPhase:snow.phase,
                                     spin:options.mode == .spin,spinSpeed:snow.spinSpeed,spinAngle:snow.spinAngle,
@@ -142,7 +165,7 @@ final class SpatialDecoder {
                 let mask=stability.hand(crystal.covered ? crystal.shield.values:nil)
                 let stage=crystal.gesture.stage
                 let masked=options.occlude && crystal.reference>0 && !scene.facetDepth.isEmpty
-                return SpatialFrame(scene:scene,packet:Data(),shield:mask,
+                return SpatialFrame(scene:scene,packet:data,shield:mask,
                                     z:crystal.reference,controls:[],pose:"",stage:stage.rawValue+1,
                                     hands:crystal.handCount,masked:masked,crystalStage:stage,
                                     lost:crystal.gesture.lost,measuredJoints:crystal.measuredJoints,filtered:surface,
@@ -166,6 +189,10 @@ final class SpatialDecoder {
                                 controls:state.rendered ? state.path?.controls ?? []:[],pose:pose,
                                 stage:stage,hands:hands.count,masked:masked,cards:gesture.cards,captureTime:t)
         }
+        result.captureTime=t
+        result.observations=hands
+        result.shoulder=snow.sampledShoulder
+        return result
     }
 }
 
@@ -204,18 +231,18 @@ final class SpatialSession {
     private func connect(_ renderer:Renderer,_ deliver:@escaping (SpatialFrame,Renderer)->Void,
                          _ ended:@escaping (String)->Void) {
         guard !stopped else{return}
-        link.start(seconds:0,frame:{[weak self] data,t in
+        link.start(seconds:0,frame:{[weak self] data,t,stamp in
             guard let self else{return}
+            if let sequence=stamp.sequence {self.rates.sequence(sequence)}
             self.rates.capture(SpatialDecoder.width,SpatialDecoder.height)
-            guard self.slots.wait(timeout:.now()) == .success else{return}
+            guard self.slots.wait(timeout:.now()) == .success else{self.rates.busy();return}
             let gate=self.slots
             self.work.async { [weak self] in
                 guard let self,let decoder=self.decoder else {gate.signal();return}
                 autoreleasepool {
                     do {
-                        let start=ProcessInfo.processInfo.systemUptime
-                        let result=try decoder.decode(data,t)
-                        self.rates.track(ProcessInfo.processInfo.systemUptime-start)
+                        let result=try decoder.decode(data,t,stamp)
+                        if let trace=result.timing {self.rates.track(trace.tracked-trace.inference)}
                         DispatchQueue.main.async {
                             defer {gate.signal()}
                             deliver(result,renderer)

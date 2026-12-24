@@ -46,7 +46,7 @@ enum Stage:Int,CaseIterable {
 
 // Mirrored camera pixels, matching the palm landmarks. The axis points
 // from screen left to screen right regardless of Vision's joint labels.
-struct ShoulderFrame {
+struct ShoulderFrame:Codable {
     let center:V,axis:V,span:Float
 }
 
@@ -130,6 +130,7 @@ final class ShoulderGuide {
 
 struct Gesture {
     private(set) var shoulders=ShoulderGuide()
+    private(set) var sampledShoulder:ShoulderFrame?
     var stage=Stage.pinch
     var swap=false
     var mode=Mode.crystal
@@ -161,7 +162,9 @@ struct Gesture {
     // Crystal's RGB-D tracker supplies stable identities and refined
     // contacts separately from the raw gesture classification signal.
     mutating func update(_ raw:[Hand],_ t:Double,frame:CVPixelBuffer?=nil,
-                         tracked:[Hand]?=nil,fastFollow:Float=0) {
+                         tracked:[Hand]?=nil,fastFollow:Float=0,
+                         replayShoulder:ShoulderFrame?=nil,replaySize:V?=nil) {
+        sampledShoulder=nil
         let single = mode.isPairSnow ? snow.phase == .burst : mode.isSnow ? !snow.requiresPair : (stage == .hold || stage == .transfer)
         let dt=Float(t-lastTime)
         lost=raw.count < (single ? 1:2)
@@ -204,10 +207,11 @@ struct Gesture {
         last=hands;lastTime=t
         if mode.isSnow {
             let sampling=mode != .stack && (snow.phase == .draw || snow.phase == .bloom)
-            let bodyX=sampling ? frame.flatMap{shoulders.estimate($0,t)}:nil
+            let bodyX=sampling ? (replayShoulder?.center.x ?? frame.flatMap{shoulders.estimate($0,t)}):nil
             let follow=mode == .stack && snow.phase != .pinch && snow.phase != .burst
-            let body=follow ? frame.flatMap{shoulders.estimateFrame($0,t)}:nil
-            let viewport=frame.map{V(Float(CVPixelBufferGetWidth($0)),Float(CVPixelBufferGetHeight($0)))}
+            let body=follow ? (replayShoulder ?? frame.flatMap{shoulders.estimateFrame($0,t)}):nil
+            sampledShoulder=body ?? bodyX.map{ShoulderFrame(center:V($0,0),axis:V(1,0),span:0)}
+            let viewport=replaySize ?? frame.map{V(Float(CVPixelBufferGetWidth($0)),Float(CVPixelBufferGetHeight($0)))}
             snow.step(hands,visible,t,bodyX:bodyX,viewport:viewport,frame:frame,mode:mode,shoulders:body)
             return
         }

@@ -6,6 +6,7 @@ import simd
 /// passes an image to the RGB Stack pipeline.
 struct SpatialSnow {
     private var shoulders=ShoulderGuide()
+    private(set) var sampledShoulder:ShoulderFrame?
     private var torso=SnowBodyTracker()
     private var hands=SnowHands()
     private var sequence=SnowSequence()
@@ -52,8 +53,10 @@ struct SpatialSnow {
         hands.update(observations,t,video,k,map,q,options.rapid)
         // Once calibrated, neither a moving shoulder nor a replacement
         // body observation can move the geometry or pause the gesture.
+        sampledShoulder=nil
         if options.mode != .spin && orbit==nil {
             let shoulder=shoulderSample ?? video.flatMap{shoulders.snowFrame($0,t)}
+            sampledShoulder=shoulder
             body=torso.update(shoulder,hands.refined,k,map,q,t)
         }
         let was=phase

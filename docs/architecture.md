@@ -75,4 +75,16 @@ build/testSpatial
 
 The smoke test opens a preview window. The [spatial suite](../native/Tools/Spatial/TestSpatial.swift) exercises synthetic trajectories, edge-on palms, finger masks, card alignment, orbit stability and spin inertia. See the [native test guide](../native/README.md#rebuild) for additional checks and live device commands.
 
+Run the clock, take file and replay tests in native/ with the following commands.
+
+```sh
+swiftc -target arm64-apple-macos14.0 -parse-as-library \
+  Tracking.swift Fingertips.swift Snow.swift Duo.swift Stack.swift \
+  Gesture.swift Renderer.swift Camera.swift Rate.swift Spatial/*.swift \
+  Tools/TestReplay.swift -o build/testReplay
+build/testReplay
+```
+
+**Latency and replay.** [Rate.swift](../native/Rate.swift) matches each trace to its drawable. [GestureTape.swift](../native/Spatial/GestureTape.swift) stores timestamped solver inputs after hand tracking. The same SpatialSolver handles live and replay frames in depth modes. Replay passes only the last 245,776 bytes of the metric payload. The RGB pipeline uses the original Gesture state machine without camera pixels. See [controls, timing definitions and privacy](../native/README.md#latency-and-gesture-replay).
+
 **Reading the counters.** Capture, tracking and rendering can run at different rates. A 60 fps stream has a 16.7 ms frame interval. Measuring motion-to-display latency separately requires observing a physical movement and its displayed response against a shared clock.

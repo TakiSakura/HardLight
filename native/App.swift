@@ -24,11 +24,13 @@ final class Display:NSObject,MTKViewDelegate {
     var previewStart=ProcessInfo.processInfo.systemUptime
     var occlude=true
     var rates:LiveRates?
+    var timing:FrameTime?
     var changed=true
     var presented=false
     init(_ renderer:Renderer){engine=renderer}
     func mtkView(_ view:MTKView,drawableSizeWillChange size:CGSize){changed=true}
     func draw(in view:MTKView) {
+        let draw=CACurrentMediaTime()
         guard scene==nil || changed,let target=view.currentDrawable else {return}
         changed=false
         let elapsed=ProcessInfo.processInfo.systemUptime-previewStart
@@ -39,8 +41,10 @@ final class Display:NSObject,MTKViewDelegate {
         else {current=Scene.preview(elapsed,mode)}
         if !occlude {current.fingers=[]}
         if let rates,scene != nil {
-            target.addPresentedHandler { drawable in
-                if drawable.presentedTime>0 {rates.present()}
+            var trace=timing
+            trace?.draw=draw
+            target.addPresentedHandler { [trace] drawable in
+                if drawable.presentedTime>0 {rates.present(trace,drawable.presentedTime)}
             }
         }
         // The regular engine never receives USB frames or LiDAR textures.
@@ -102,6 +106,143 @@ private struct SpinStats {
 }
 
 @MainActor final class Studio:ObservableObject {
+    @Published var recording=false
+    @Published var replaying=false
+    @Published var paused=false
+    @Published var loopTake=true
+    @Published var speed=1.0
+    @Published var takeLabel="No take"
+    @Published var fileBusy=false
+    @Published var labError:String?
+    private var take:GestureTape?
+    private var playback:Task<Void,Never>?
+    private var singleStep=false
+    var hasTake:Bool {(take?.frames.count ?? 0)>1 && !recording}
+    private func describeTake() {
+        guard let take else {takeLabel="No take";return}
+        takeLabel=String(format:"%@  %.2f s  ·  %d frames",take.mode.rawValue,take.duration,take.frames.count)
+    }
+    func clearTake() {take=nil;describeTake()}
+    func record() {
+        if recording {endTake();return}
+        guard active,!replaying,!fileBusy,let frame=display?.scene?.video else{return}
+        var opts=spatialOptions
+        opts.mode=mode;opts.swapped=swapped
+        take=GestureTape(opts,CVPixelBufferGetWidth(frame),CVPixelBufferGetHeight(frame))
+        recording=true
+        takeLabel="REC  0.00 / 15 s"
+        // The recording starts at the same gesture state as playback.
+        reset()
+    }
+    private func endTake() {
+        guard recording else{return}
+        recording=false
+        if !hasTake {clearTake()} else {describeTake()}
+    }
+    private func collect(_ t:Double,_ hands:[Hand],_ shoulder:ShoulderFrame?,_ data:Data) {
+        guard recording else{return}
+        if take?.append(t,hands,shoulder,data) != true {endTake();return}
+        if let take,take.frames.count%6==0 {takeLabel=String(format:"REC  %.2f / 15 s",take.duration)}
+    }
+    func saveTake() {
+        guard hasTake,let take,!fileBusy else{return}
+        let panel=NSSavePanel()
+        panel.nameFieldStringValue="HardLight-"+take.mode.rawValue+".hltake"
+        panel.message="Includes landmarks and any depth maps, which may show people and surroundings. No color images."
+        guard panel.runModal() == .OK,let url=panel.url else{return}
+        fileBusy=true
+        Task {
+            defer {fileBusy=false}
+            do {try await Task.detached(priority:.utility){try take.save(url)}.value}
+            catch {labError=error.localizedDescription}
+        }
+    }
+    func loadTake() {
+        guard !recording,!fileBusy else{return}
+        let panel=NSOpenPanel()
+        panel.allowsMultipleSelection=false
+        panel.message="Choose a HardLight gesture take (.hltake)"
+        guard panel.runModal() == .OK,let url=panel.url else{return}
+        fileBusy=true
+        Task {
+            defer {fileBusy=false}
+            do {
+                let loaded=try await Task.detached(priority:.utility){try GestureTape.load(url)}.value
+                take=loaded;describeTake()
+            } catch {labError=error.localizedDescription}
+        }
+    }
+    func stepTake(){paused=true;singleStep=true}
+    func playTake() {
+        guard let display,let take,hasTake,!fileBusy,let url=Bundle.main.url(forResource:"Light",withExtension:"metal") else{return}
+        let restarting=replaying
+        let cachedEngine=replaying ? display.spatialEngine:nil
+        stop()
+        if mode != take.mode {mode=take.mode}
+        if !restarting {
+            let h=take.header
+            swapped=h.swapped
+            spatialOptions=SpatialOptions(mode:mode,swapped:swapped,size:h.size,arc:h.arc,occlude:h.occlude,rapid:h.rapid)
+        }
+        replaying=true;active=true;paused=false;singleStep=false
+        status="Preparing replay…"
+        let ticket=token
+        playback=Task { [weak self] in
+            guard let self else{return}
+            do {
+                if take.mode.usesLiDAR {
+                    if let cachedEngine {display.spatialEngine=cachedEngine}
+                    else {
+                        let device=display.engine.device
+                        let engine=try await Task.detached {try Renderer(device,url,spatial:true)}.value
+                        guard self.token==ticket else{return}
+                        display.spatialEngine=engine
+                    }
+                }
+                let size=V(Float(take.header.width),Float(take.header.height))
+                repeat {
+                    var options=self.spatialOptions
+                    options.mode=take.mode;options.swapped=self.swapped
+                    let solver=ReplaySolver(options)
+                    var clock=0.0,last=CACurrentMediaTime()
+                    for (i,input) in take.frames.enumerated() {
+                        while true {
+                            try Task.checkCancellation()
+                            let now=CACurrentMediaTime()
+                            if !self.paused {clock+=(now-last)*self.speed}
+                            last=now
+                            if self.singleStep {self.singleStep=false;clock=input.points.time;break}
+                            if !self.paused && clock>=input.points.time {break}
+                            try await Task.sleep(nanoseconds:self.paused ? 10_000_000:1_000_000)
+                        }
+                        options=self.spatialOptions
+                        options.mode=take.mode;options.swapped=self.swapped
+                        let frame=try await solver.step(input,size,options)
+                        guard self.token==ticket else{return}
+                        if let engine=display.spatialEngine {frame.upload(to:engine)}
+                        display.scene=frame.scene
+                        if self.spatialStage != frame.stage {self.spatialStage=frame.stage}
+                        if let phase=frame.snowPhase,self.phase != phase {self.phase=phase}
+                        if let stage=frame.crystalStage,self.stage != stage {self.stage=stage}
+                        if self.diagram && (self.mode.isSpatialPair || self.mode == .snow) {
+                            self.snowDiagram=frame.controls.count>=6
+                            self.inset.update(frame.controls,frame.pose,frame.snowGuide,frame.snowProgress)
+                        }
+                        if i%5==0 || self.paused || i==take.frames.count-1 {
+                            self.status=String(format:"%.2f / %.2f s   ·   %d / %d",input.points.time,take.duration,i+1,take.frames.count)
+                        }
+                    }
+                    // Keep the final frame available for inspection.
+                    if !self.loopTake {
+                        self.paused=true
+                        while self.paused && !self.singleStep {try await Task.sleep(nanoseconds:10_000_000)}
+                    }
+                } while self.token==ticket
+            } catch is CancellationError {} catch {
+                if self.token==ticket {self.stop(error.localizedDescription)}
+            }
+        }
+    }
     let camera=Camera()
     private var spatial:SpatialSession?
     let inset=DepthInset()
@@ -109,6 +250,8 @@ private struct SpinStats {
         didSet {spatial?.configure(spatialOptions)}
     }
     @Published var diagram=true
+    @Published var showTiming=false
+    @Published var latency=""
     @Published var spatialStage=0
     private var diagramTime:Double = -1
     private var testFrames=0,testCurves=0,testMasked=0
@@ -243,15 +386,15 @@ private struct SpinStats {
             return anchor+"   ·   D top view   ·   T tracking   ·   O occlusion   ·   Space resets"
         }
         if mode.usesLiDAR {return "Space resets   ·   [ ] size   ·   ← → bend   ·   D top view   ·   T tracking   ·   O occlusion"}
-        if mode == .stack && !active {return "RGB only   ·   Use Spatial for USB + LiDAR   ·   No recording"}
+        if mode == .stack && !active {return "RGB only   ·   Use Spatial for USB + LiDAR   ·   No RGB saved"}
         if mode.isPairSnow {
             return lost ? "Show both wrists, left hand on the left and right hand on the right." :
-                "Left holds · Right pulls · Space to reset · No recording"
+                "Left holds · Right pulls · Space to reset · No RGB saved"
         }
         if lost && mode.isSnow {return phase == .pinch || phase == .draw ? "Keep both pinches in view.":"Bring an open hand back to the snowflake."}
         if lost && stage != .done {return stage == .hold || stage == .transfer ? "Bring your palm back into view.":"Keep both hands and wrists in view."}
         let hand=mode.isSnow ? "Either hand can catch the snowflake.":"Lead on the \(swapped ? "left":"right") of the mirrored view."
-        return hand+"   ·   Space to reset.   ·   No recording."
+        return hand+"   ·   Space to reset.   ·   No RGB saved."
     }
     @Published var stage=Stage.pinch
     @Published var lost=false
@@ -287,6 +430,7 @@ private struct SpinStats {
         }catch {display=nil;status=error.localizedDescription}
     }
     private func configurePreview() {
+        showTiming=CommandLine.arguments.contains("--latency")
         if spinTest || CommandLine.arguments.contains("--spin-preview") {mode = .spin}
         else if snowTest {mode = .snow}
         else if crystalTest {mode = .crystal}
@@ -308,14 +452,17 @@ private struct SpinStats {
         if !devices.contains(where:{$0.uniqueID==selected}) {selected=devices.first?.uniqueID ?? ""}
     }
     func stop(_ message:String="On-device tracking ready"){
+        endTake()
+        playback?.cancel();playback=nil;replaying=false;paused=false
         if testing {print(message);fflush(stdout)}
-        timer?.invalidate();timer=nil;display?.rates=nil
+        timer?.invalidate();timer=nil;display?.rates=nil;display?.timing=nil;latency=""
         spatial?.stop();spatial=nil;display?.spatialEngine=nil
         torsoReady=false;snowDiagram=false
         spatialStage=0;diagramTime = -1;inset.update([],"")
         token+=1;camera.stop();display?.scene=nil;active=false;lost=false;stage = .pinch;phase = .pinch;display?.previewStart=ProcessInfo.processInfo.systemUptime;status=message
     }
     func reset(){
+        if replaying {playTake();return}
         stage = .pinch;phase = .pinch;lost=false
         if mode.usesLiDAR {
             torsoReady=false;snowDiagram=false
@@ -336,7 +483,8 @@ private struct SpinStats {
             DispatchQueue.main.async {
                 guard let self,self.token==ticket,self.spatialStage>0,let (text,_)=self.spatial?.rates.read() else {return}
                 self.status=text
-                if self.spatialTest {print(text);fflush(stdout)}
+                self.latency=self.spatial?.rates.latency ?? ""
+                if self.spatialTest {print(text);print(self.latency);fflush(stdout)}
             }
         }
         session.start(display.engine.device,resources,spatialOptions,deliver:{ [weak self] frame,engine in
@@ -466,6 +614,8 @@ private struct SpinStats {
             if self.spatialStage != frame.stage {self.spatialStage=frame.stage}
             display.spatialEngine=engine
             frame.upload(to:engine)
+            self.collect(frame.captureTime,frame.observations,frame.shoulder,frame.packet)
+            display.timing=frame.timing
             display.scene=frame.scene
             let now=ProcessInfo.processInfo.systemUptime
             if self.mode.isSpatialPair || self.mode == .snow,self.diagram,now-self.diagramTime>0.031 {
@@ -500,7 +650,8 @@ private struct SpinStats {
                     DispatchQueue.main.async {
                         guard let self,self.token==ticket,let (text,_)=metrics.read() else {return}
                         self.status=text
-                        if self.testing {print(text);fflush(stdout)}
+                        self.latency=metrics.latency
+                        if self.testing {print(text);print(self.latency);fflush(stdout)}
                     }
                 }
                 if self.testing {
@@ -516,6 +667,8 @@ private struct SpinStats {
                         case .success(let s):
                             guard s.mode==self.mode else {return}
                             if self.phase != s.phase {self.phase=s.phase}
+                            self.collect(s.timing.capture,s.observations,s.shoulder,Data())
+                            self.display?.timing=s.timing
                             self.display?.scene=s.scene
                             if self.stage != s.stage {self.stage=s.stage}
                             if self.lost != s.lost {self.lost=s.lost}
@@ -557,6 +710,47 @@ struct SpatialControls:View {
     }
 }
 
+struct TakeBar:View {
+    @ObservedObject var app:Studio
+    var body:some View {
+        HStack(spacing:10) {
+            if app.replaying {
+                Button {app.paused.toggle()} label:{Label(app.paused ? "Resume":"Pause",systemImage:app.paused ? "play.fill":"pause.fill")}
+                Button {app.stepTake()} label:{Image(systemName:"forward.frame.fill")}.help("Advance one sample")
+                Button {app.playTake()} label:{Image(systemName:"backward.end.fill")}.help("Restart with current settings")
+                Picker("Speed",selection:$app.speed) {
+                    ForEach([0.25,0.5,1.0],id:\.self){v in Text(String(format:"%g×",v)).tag(v)}
+                }.labelsHidden().pickerStyle(.segmented).frame(width:158)
+                Toggle("Loop",isOn:$app.loopTake).toggleStyle(.switch)
+            } else {
+                Button {app.record()} label:{
+                    Label(app.recording ? "Finish":"Record",systemImage:app.recording ? "stop.fill":"record.circle")
+                        .foregroundStyle(app.recording ? .red:.primary)
+                }.disabled(!app.active || app.display?.scene?.video==nil && !app.recording || app.fileBusy || app.hasTake)
+                 .help("Start a fresh gesture. Up to 15 seconds of landmarks and optional depth in memory. Clear the current take before recording again.")
+                Button {app.playTake()} label:{Label("Replay",systemImage:"play.fill")}
+                    .disabled(!app.hasTake || app.fileBusy).help("Stops live capture and runs the recorded inputs through the solver")
+                Button {app.saveTake()} label:{Label("Save",systemImage:"square.and.arrow.down")}
+                    .disabled(!app.hasTake || app.fileBusy)
+                Button {app.loadTake()} label:{Label("Open",systemImage:"folder")}
+                    .disabled(app.recording || app.fileBusy || app.hasTake)
+                Button {app.clearTake()} label:{Image(systemName:"trash")}
+                    .disabled(!app.hasTake || app.fileBusy).help("Clear the take in memory")
+            }
+            Text(app.fileBusy ? "Working…":app.takeLabel).font(.system(.callout,design:.monospaced))
+                .foregroundStyle(app.recording ? .red:.secondary).lineLimit(1)
+            Spacer()
+            if !app.replaying {
+                Text(app.mode.usesLiDAR ? "Joints + depth · No RGB":"Joints only · No RGB").foregroundStyle(.secondary)
+                Toggle("Latency",isOn:$app.showTiming).toggleStyle(.switch).keyboardShortcut("l",modifiers:[])
+            } else {Text("Recorded input · No camera").foregroundStyle(.secondary)}
+        }.controlSize(.small).font(.callout)
+        .alert("Gesture take",isPresented:Binding(get:{app.labError != nil},set:{if !$0 {app.labError=nil}})){
+            Button("OK"){app.labError=nil}
+        } message:{Text(app.labError ?? "")}
+    }
+}
+
 struct StudioView:View {
     @StateObject private var app=Studio()
     private var ice:Color {
@@ -573,7 +767,7 @@ struct StudioView:View {
                 if !compact {Text("HardLight").font(.system(size:20,weight:.semibold))}
                 Picker("Mode",selection:$app.mode) {
                     ForEach(Mode.allCases,id:\.self) {mode in Text(mode.rawValue).tag(mode)}
-                }.labelsHidden().pickerStyle(.segmented)
+                }.labelsHidden().pickerStyle(.segmented).disabled(app.recording || app.replaying)
                  .controlSize(compact ? .small:.regular)
                  .frame(width:compact ? 478:532)
                  .help("Stack and Duo use RGB. Crystal, Snowflake, Spatial, Cards and Spin use iPhone RGB + LiDAR over USB.")
@@ -593,7 +787,7 @@ struct StudioView:View {
                 }
                 Button {app.refresh()} label:{Image(systemName:"arrow.clockwise")}.disabled(app.active).help("Refresh cameras")
                 }
-                Button(app.mode.usesLiDAR ? (app.active ? "Stop USB":"Start USB"):(app.active ? "Stop camera":"Start camera")){
+                Button(app.replaying ? "Stop replay":app.mode.usesLiDAR ? (app.active ? "Stop USB":"Start USB"):(app.active ? "Stop camera":"Start camera")){
                     if app.active {app.stop()} else {app.start()}
                 }.buttonStyle(.borderedProminent).tint(app.active ? .gray:ice).controlSize(.large).disabled(!app.ready)
               }.padding(.horizontal,compact ? 16:24).frame(maxWidth:.infinity,maxHeight:.infinity)
@@ -602,9 +796,13 @@ struct StudioView:View {
             ZStack(alignment:.topLeading) {
                 if let display=app.display {Viewport(display:display)}
                 VStack(alignment:.leading,spacing:7) {
-                    Text(app.active ? (app.mode.usesLiDAR ? "LIVE   /   USB + LiDAR":app.mode == .stack ? "LIVE   /   STACK · RGB ONLY":"LIVE   /   MIRRORED"):"PREVIEW   /   METAL").tracking(1.4).foregroundStyle(ice)
+                    Text(app.replaying ? "REPLAY   /   "+app.mode.rawValue.uppercased():app.active ? (app.mode.usesLiDAR ? "LIVE   /   USB + LiDAR":app.mode == .stack ? "LIVE   /   STACK · RGB ONLY":"LIVE   /   MIRRORED"):"PREVIEW   /   METAL").tracking(1.4).foregroundStyle(ice)
                     if !app.active {Text(app.modeInfo)}
                     Text(app.status).foregroundStyle(.white.opacity(0.8))
+                    if app.active && !app.replaying && app.showTiming && !app.latency.isEmpty {
+                        Divider().frame(width:222)
+                        Text(app.latency).lineSpacing(2).foregroundStyle(.white)
+                    }
                 }.font(.system(size:12,weight:.medium,design:.monospaced))
                  .padding(12).background(.black.opacity(0.44),in:RoundedRectangle(cornerRadius:9)).padding(20)
             }.frame(maxWidth:.infinity,maxHeight:.infinity)
@@ -617,6 +815,7 @@ struct StudioView:View {
             }
             Divider()
             VStack(alignment:.leading,spacing:13) {
+                TakeBar(app:app)
                 if app.mode.isSpatialPair {SpatialControls(app:app)}
                 HStack(spacing:8){
                     ForEach(Array(app.labels.enumerated()),id:\.offset){ i,label in
@@ -644,14 +843,14 @@ struct StudioView:View {
                     if app.mode == .crystal {
                         Button("Swap hands"){app.swapped.toggle();app.reset()}
                     }
-                    Button("Reset"){app.reset()}.keyboardShortcut(.space,modifiers:[]).disabled(!app.active)
+                    Button("Reset"){app.reset()}.keyboardShortcut(.space,modifiers:[]).disabled(!app.active || app.recording)
                 }
-            }.padding(.horizontal,24).padding(.vertical,19)
+            }.padding(.horizontal,24).padding(.vertical,14)
         }.background(Color(red:0.043,green:0.078,blue:0.124))
          .preferredColorScheme(.dark).frame(minWidth:980,minHeight:610)
          .onDisappear {app.stop()}
          .onReceive(NotificationCenter.default.publisher(for:AVCaptureDevice.wasDisconnectedNotification)){ note in
-             if !app.mode.usesLiDAR,let d=note.object as? AVCaptureDevice,d.uniqueID==app.selected {app.stop("Camera disconnected");app.refresh()}
+             if !app.replaying,!app.mode.usesLiDAR,let d=note.object as? AVCaptureDevice,d.uniqueID==app.selected {app.stop("Camera disconnected");app.refresh()}
          }
     }
 }

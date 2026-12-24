@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import QuartzCore
 
 /// Wired metric stream for the spatial mode only. No process or socket is
 /// created until start(). Both callbacks run on the serial receiver queue.
@@ -9,7 +10,7 @@ final class SpatialUSB: @unchecked Sendable {
     private let gate = NSLock()
     private var active: Link?
 
-    func start(seconds: Int = 120, frame: @escaping (Data, Double) -> Void,
+    func start(seconds: Int = 120, frame: @escaping (Data, Double, FrameTime) -> Void,
                ended: @escaping (String) -> Void) {
         let link = Link(seconds: seconds == 0 ? 0 : min(120, max(10, seconds)), frame: frame, ended: ended)
         gate.lock()
@@ -47,7 +48,7 @@ final class SpatialUSB: @unchecked Sendable {
 
     private final class Link: @unchecked Sendable {
         let seconds: Int
-        let frame: (Data, Double) -> Void
+        let frame: (Data, Double, FrameTime) -> Void
         let ended: (String) -> Void
         private let lock = NSLock()
         private var cancelled = false
@@ -57,7 +58,7 @@ final class SpatialUSB: @unchecked Sendable {
         private let interrupted = Failure("Spatial stream stopped.")
         private let disconnected = Failure("iPhone stream interrupted. Check the USB cable and unlock your iPhone.")
 
-        init(seconds: Int, frame: @escaping (Data, Double) -> Void, ended: @escaping (String) -> Void) {
+        init(seconds: Int, frame: @escaping (Data, Double, FrameTime) -> Void, ended: @escaping (String) -> Void) {
             self.seconds = seconds
             self.frame = frame
             self.ended = ended
@@ -234,12 +235,17 @@ final class SpatialUSB: @unchecked Sendable {
             throw Failure("HardLight Test did not open its USB stream. Check camera access on the iPhone.")
         }
 
-        private func syncClock() throws {
+        @discardableResult private func syncClock() throws -> ClockFit {
+            var fit=ClockFit()
             let probe = Data([83])
             for _ in 0..<100 {
+                let begin=CACurrentMediaTime()
                 try write(probe)
-                _ = try read(8)
+                let response=try read(8)
+                let end=CACurrentMediaTime()
+                fit.probe(begin,response.withUnsafeBytes{$0.loadUnaligned(as:Double.self)},end)
             }
+            return fit
         }
 
         func receive() throws -> String {
@@ -257,7 +263,7 @@ final class SpatialUSB: @unchecked Sendable {
                 _ = try read(base)
                 try write(ack)
             }
-            try syncClock()
+            let sync=try syncClock()
             // One aligned frame contains NV12, Float32 optical Z, four
             // Float32 intrinsics, then UInt8 confidence. No raw frames on disk.
             let size = base + 16 + 256*192
@@ -278,9 +284,13 @@ final class SpatialUSB: @unchecked Sendable {
                     throw Failure("Unexpected RGB-D frame format.")
                 }
                 let packet = try read(size)
+                let received=CACurrentMediaTime()
                 try write(ack)
                 try check()
-                frame(packet,head[1])
+                let trace=FrameTime(capture:head[1]+sync.offset,callback:head[2]+sync.offset,
+                                    sent:head[3]+sync.offset,received:received,
+                                    syncRTT:sync.rtt,sequence:head[0])
+                frame(packet,head[1],trace)
                 count += 1
             }
         }

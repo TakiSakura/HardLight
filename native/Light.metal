@@ -45,6 +45,12 @@ fragment float4 illuminate(Raster in [[stage_in]], texture2d<float> frame [[text
     }
     Face f=faces[in.id-1];
     float2 a=f.ab.xy,b=f.ab.zw,c=f.info.xy;
+    if(f.info.w<0.f) {
+        float scale=size.w/720.f;
+        float line=1.f-smoothstep(0.65f,1.7f,segment(p,a,b)/scale);
+        float node=1.f-smoothstep(2.15f,3.3f,min(length(p-a),length(p-b))/scale);
+        return float4(mix(float3(.30,.65,.73),float3(.62,1,.92),node),max(line*.7f,node));
+    }
     float edge=segment(p,a,b),body=0;
     float unit=size.w/720.0;
     if(f.info.z>.5) {

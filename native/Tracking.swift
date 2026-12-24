@@ -17,7 +17,7 @@ func buffer(_ w:Int,_ h:Int) -> CVPixelBuffer {
 }
 
 // Pixel coordinates in the mirrored image, with the origin at the top left.
-struct Hand {
+struct Hand:Codable {
     var p: [V]
     var z: [Float]
     var wrist: V { p[0] }

@@ -14,6 +14,8 @@ struct Scene {
     // CPU-projected 55×2 strips, one per leading, non-plate snowflake.
     // Each vertex is mirrored image XY, optical Z in metres and a validity flag.
     var snowMesh:[SIMD4<Float>]=[]
+    var replaySize:V?
+    var replayHands=[Hand]()
     static func preview(_ time:Double,_ mode:Mode = .crystal)->Scene {
         if mode == .spin {return SpinPreview.scene(time)}
         if mode == .cards {return cardPreview(time)}
@@ -206,7 +208,7 @@ final class Renderer {
     @discardableResult
     func render(_ scene:Scene,to target:MTLTexture,drawable:CAMetalDrawable?=nil)->MTLCommandBuffer? {
         var video:CVMetalTexture?
-        var width=1280,height=720
+        var width=Int(scene.replaySize?.x ?? 1280),height=Int(scene.replaySize?.y ?? 720)
         if let image=scene.video {
             width=CVPixelBufferGetWidth(image);height=CVPixelBufferGetHeight(image)
             CVMetalTextureCacheCreateTextureFromImage(nil,cache,image,nil,.bgra8Unorm,width,height,0,&video)
@@ -231,12 +233,34 @@ final class Renderer {
             let crystal:AnyObject=realDepth
             (crystal as? CrystalDepthBinding)?.bindCrystal(enc,scene.facetDepth,scene.faces.count,scene.folding)
         }
+        // Draw the input skeleton behind the effect. Keep its instance IDs
+        // separate from the facet-depth indices used by Crystal.
+        let skeleton = !scene.replayHands.isEmpty
+        if skeleton {
+            var lines=[Face]()
+            for hand in scene.replayHands {
+                for j in 1...20 {
+                    let parent = (j-1)%4==0 ? 0:j-1
+                    lines.append(Face(hand.p[parent],hand.p[j],nil,-1))
+                }
+                for j in [5,9,13] {lines.append(Face(hand.p[j],hand.p[j+4],nil,-1))}
+            }
+            lines.withUnsafeBytes {
+                enc.setVertexBytes($0.baseAddress!,length:$0.count,index:1)
+                enc.setFragmentBytes($0.baseAddress!,length:$0.count,index:1)
+            }
+            enc.drawPrimitives(type:.triangleStrip,vertexStart:0,vertexCount:4,instanceCount:lines.count+1)
+        }
         let faces=scene.faces.isEmpty ? [Face(.zero,.zero)]:scene.faces
         faces.withUnsafeBytes {
             enc.setVertexBytes($0.baseAddress!,length:$0.count,index:1)
             enc.setFragmentBytes($0.baseAddress!,length:$0.count,index:1)
         }
-        enc.drawPrimitives(type:.triangleStrip,vertexStart:0,vertexCount:4,instanceCount:scene.faces.count+1)
+        let base=skeleton ? 1:0
+        if scene.faces.count+1>base {
+            enc.drawPrimitives(type:.triangleStrip,vertexStart:0,vertexCount:4,
+                               instanceCount:scene.faces.count+1-base,baseInstance:base)
+        }
         if !plates.isEmpty {
             realDepth?.bindComposite(enc,size,plates)
             stack.draw(enc,first:plates[0])

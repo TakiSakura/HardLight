@@ -1,9 +1,13 @@
 import AVFoundation
 import Foundation
 import Metal
+import QuartzCore
 
 struct Sample {
     let scene:Scene
+    let timing:FrameTime
+    let observations:[Hand]
+    let shoulder:ShoulderFrame?
     let stage:Stage
     let mode:Mode
     let phase:SnowPhase
@@ -29,6 +33,7 @@ final class Camera:NSObject,AVCaptureVideoDataOutputSampleBufferDelegate {
     // One in flight plus one waiting absorbs camera delivery jitter.
     private let available=DispatchSemaphore(value:2)
     private var rates=LiveRates()
+    private var captureClock:CMClock?
     private var output:AVCaptureVideoDataOutput?
     private var send:((Result<Sample,Error>)->Void)?
     static func devices()->[AVCaptureDevice] {
@@ -106,7 +111,7 @@ final class Camera:NSObject,AVCaptureVideoDataOutputSampleBufferDelegate {
                 }
                 output.videoSettings=settings
                 self.output=output
-                self.inputQueue.sync {self.rates=rates}
+                self.inputQueue.sync {self.rates=rates;self.captureClock=capture.synchronizationClock}
                 if let c=output.connection(with:.video),c.isVideoMirroringSupported {
                     c.automaticallyAdjustsVideoMirroring=false;c.isVideoMirrored=false
                 }
@@ -138,24 +143,31 @@ final class Camera:NSObject,AVCaptureVideoDataOutputSampleBufferDelegate {
     }
     func captureOutput(_ output:AVCaptureOutput,didOutput sampleBuffer:CMSampleBuffer,from connection:AVCaptureConnection){
         guard let frame=CMSampleBufferGetImageBuffer(sampleBuffer) else {return}
-        let t=CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+        let callback=CACurrentMediaTime()
+        let pts=CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        let t=pts.seconds
+        let capture=captureClock.map{CMSyncConvertTime(pts,from:$0,to:CMClockGetHostTimeClock()).seconds} ?? t
         let metrics=rates
         metrics.capture(CVPixelBufferGetWidth(frame),CVPixelBufferGetHeight(frame))
-        guard available.wait(timeout:.now()) == .success else {return}
+        guard available.wait(timeout:.now()) == .success else {metrics.busy();return}
         queue.async {
             defer {self.available.signal()}
             guard self.output === output,let tracker=self.tracker else {return}
             do {
-                let start=ProcessInfo.processInfo.systemUptime
+                let start=CACurrentMediaTime()
                 let phase=self.gesture.snow.phase
                 let sweep=self.gesture.mode.isPairSnow && (phase == .sweep || phase == .chain)
                 let hands=try tracker.track(frame,duoTime:sweep ? t:nil)
+                let tracked=CACurrentMediaTime()
                 self.gesture.update(hands,t,frame:frame)
-                metrics.track(ProcessInfo.processInfo.systemUptime-start)
+                metrics.track(tracked-start)
                 let s=self.gesture
                 let faces=s.mode.isSnow ? s.snow.art.thread:s.shapes
                 let scene=Scene(video:frame,faces:faces,fingers:s.occluders,ice:s.snow.art.ice)
-                self.send?(.success(Sample(scene:scene,stage:s.stage,mode:s.mode,phase:s.snow.phase,lost:s.lost)))
+                let trace=FrameTime(capture:capture,callback:callback,sent:nil,received:callback,
+                                    inference:start,tracked:tracked,solved:CACurrentMediaTime())
+                self.send?(.success(Sample(scene:scene,timing:trace,observations:hands,shoulder:s.sampledShoulder,
+                                          stage:s.stage,mode:s.mode,phase:s.snow.phase,lost:s.lost)))
             } catch {self.send?(.failure(error));self.shutdown()}
         }
     }

@@ -6,7 +6,7 @@ A standalone SwiftUI and Metal version of HardLight for macOS 14 or later. Built
 
 ## Use
 
-Version 1.2.4 opens in **Stack**. **Crystal**, **Snowflake**, **Spatial**, **Cards** and **Spin** use the paired iPhone's RGB and LiDAR stream. **Stack** and **Duo** use the selected RGB camera.
+Version 1.3.0 opens in **Stack**. **Crystal**, **Snowflake**, **Spatial**, **Cards** and **Spin** use the paired iPhone's RGB and LiDAR stream. **Stack** and **Duo** use the selected RGB camera.
 
 The preview runs without the camera. Choose **Start USB** for Crystal, Snowflake, Spatial, Cards or Spin. For the other two modes select a camera and choose **Start camera**. Allow video access if prompted. Switching between modes that use the same source resets the gesture and keeps capture running. Switching sources stops capture. Start the new source when ready. Press Space to reset the gesture at any time.
 
@@ -53,7 +53,7 @@ If a hand briefly disappears, Cards holds the fan, then fades it. When the hand 
 
 **For comparison**, Stack uses the selected RGB camera and the original pinch sequence. It estimates relative hand geometry from the image. It never opens the USB depth stream, runs ARKit or samples a LiDAR texture. The Metal depth buffer in Stack only orders virtual mesh surfaces. To compare hand tracking use Stack and Spatial. To compare just the effect of occlusion, stay in Spatial and press O.
 
-Spin, Cards, Spatial, Snowflake and Crystal use 1920 × 1440 NV12 with same-frame 256 × 192 optical depth, intrinsics and available confidence at a target of 60 fps. The Swift receiver uses Xcode's device launcher and the local USB multiplexing service. Only a wired device is selected. No network fallback, Python interpreter, recording or external model service is used. Two frame slots limit the backlog. Low-confidence views may use a brief motion estimate. At an edge-on pose the near rim and the hand model help estimate palm direction. For ambiguous upright silhouettes the solver favors palms facing each other. Keep hands uncrossed for a reliable left/right assignment.
+Spin, Cards, Spatial, Snowflake and Crystal use 1920 × 1440 NV12 with same-frame 256 × 192 optical depth, intrinsics and available confidence at a target of 60 fps. The Swift receiver uses Xcode's device launcher and the local USB multiplexing service. Only a wired device is selected. There is no network fallback, Python interpreter or external model service. Gesture recording is opt-in. Two frame slots limit the backlog. Low-confidence views may use a brief motion estimate. At an edge-on pose the near rim and the hand model help estimate palm direction. For ambiguous upright silhouettes the solver favors palms facing each other. Keep hands uncrossed for a reliable left/right assignment.
 
 ### Stack · palm-controlled snowflake fan
 
@@ -124,9 +124,34 @@ Video stays in memory. The app never requests audio. The camera menu previews th
 | Capture | RGB video frames delivered by AVFoundation or paired USB frames in Spin, Cards, Spatial, Snowflake or Crystal before inference. |
 | Track | Completed tracking passes, including frames without detected hands. |
 | Render | Frames presented by Metal, excluding dropped drawables. |
-| Inference | Mean tracking and gesture processing time per frame, excluding capture and display. |
+| Inference | Mean elapsed time inside the hand tracker, excluding gesture processing and display. |
 
 One frame may wait behind the current inference. If both slots are occupied, incoming frames are dropped. The display refresh rate may limit Render even when Capture and Track are higher.
+
+## Latency and gesture replay
+
+Press **L** during live capture for the latency panel. It shows median and 95th percentile milliseconds for frames actually presented in each reporting interval, usually about a second. Each stage is summarized separately. Read **Total** for the distribution of complete frames.
+
+| Row | Measurement |
+|---|---|
+| Total | Camera frame timestamp to the Metal drawable's presentation time |
+| Capture | Frame timestamp to the ARKit or AVFoundation callback |
+| Phone queue | ARKit callback to the start of the send operation |
+| USB | Start of sending to receipt of the full payload, including socket and protocol overhead |
+| Queue + prep | Mac receipt to tracker entry, including pixel conversion |
+| Inference | Hand tracker call, including any full-image Vision search |
+| Gesture | Pose estimation, depth processing and scene construction after tracking |
+| Main queue | Completed scene to draw entry, including upload and UI handoff |
+| Render → display | Draw entry to presentation, including waiting for the drawable and display refresh |
+
+USB mode estimates the offset between the two host clocks from the shortest of 100 startup round trips. Sync RTT is that round trip. One-way estimates can drift over a long session. Reconnecting calibrates again. USB gaps count missing sequence numbers, including skips on the phone. Busy counts Mac handoffs rejected when both slots are full. Invalid counts presented traces with unusable timestamps. Stack and Duo use the AVFoundation session clock converted to host time and omit the two phone rows. Physical motion to visible light can differ from these timestamp estimates.
+
+1. Start a live mode, click **Record** and perform the gesture from its beginning. This resets gesture state. Click **Finish** before 15 seconds. Takes stop at 900 depth frames or 1,800 RGB-mode frames, whichever limit applies.
+2. **Replay** stops capture and feeds the recorded inputs into a fresh solver. The mint skeleton shows the input landmarks. Select 1×, 0.5× or 0.25×, pause, step a frame, restart or loop. Slow motion changes presentation speed while preserving capture intervals.
+3. To compare two runs, change **Fast follow** or the available geometry controls during replay and press the restart button. Starting a new replay from outside playback restores the original settings.
+4. **Save** writes a local .hltake file. **Open** loads a take without starting a camera. The trash button clears the in-memory take and enables a new recording or Open. Save first to keep a copy.
+
+No audio or RGB images are included. A take contains relative timestamps, hand landmarks, available shoulder samples and starting settings. LiDAR modes also store optical depth, intrinsics and confidence, up to about 222 MB per take. Depth can reveal people and surroundings. Keep these files private. The default is memory only. Replay tests the algorithms downstream of hand detection. It cannot reproduce RGB-based fingertip refinement, camera-based finger masking or a different detector.
 
 ## Version history
 
@@ -144,6 +169,7 @@ Each new feature series starts at patch zero. The original macOS build numbers s
 | 1.2.0–1.2.2 | Spin | 0.5.44–0.5.46 | 50–52 |
 | 1.2.3 | Cards follow finger direction | — | 53 |
 | 1.2.4 | Cards ease back after hand occlusion | — | 54 |
+| 1.3.0 | Lab · Latency monitor and gesture replay | — | 55 |
 
 ## Rebuild
 
