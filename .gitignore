@@ -10,3 +10,17 @@ src/package/*.map
 src/package/*.mjs
 src/package/*.d.ts
 src/package/wasm/*nosimd*
+
+# Local gesture recordings can include hand landmarks and depth maps.
+*.hltake
+
+# Xcode user state, builds and signing material
+xcuserdata/
+*.xcuserstate
+DerivedData/
+*.xcarchive/
+*.app/
+*.ipa
+*.p12
+*.mobileprovision
+*.provisionprofile
