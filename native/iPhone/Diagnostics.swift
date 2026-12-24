@@ -9,7 +9,7 @@ struct Mode {
     var depthSize: CMVideoDimensions {depth.formatDescription.dimensions}
     var depthMax: Double {depth.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0}
     var label:String {"\(size.width)×\(size.height) · \(hz) fps"}
-    var detail:String {"深度 \(depthSize.width)×\(depthSize.height)" + (depthMax > 0 ? String(format:" · 格式上限 %.1f fps",depthMax) : " · 速率待测")}
+    var detail:String {"Depth \(depthSize.width)×\(depthSize.height)" + (depthMax > 0 ? String(format:" · up to %.1f fps",depthMax) : " · rate unknown")}
     var priority:Double {
         let nv12 = CMFormatDescriptionGetMediaSubType(rgb.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
         return min(Double(hz),depthMax)*1e8 + Double(depthSize.width*depthSize.height)*10 + (nv12 ? 1:0)
@@ -45,7 +45,7 @@ struct Meter {
         count+=1;last=t
     }
     var rate:String {
-        guard let a=first,let b=last,b-a>=1 else {return "样本不足"}
+        guard let a=first,let b=last,b-a>=1 else {return "Not enough samples"}
         return String(format:"%.2f",Double(count-1)/(b-a))
     }
 }
@@ -64,7 +64,7 @@ final class TestRun:NSObject, AVCaptureDataOutputSynchronizerDelegate {
             self.session=s
             do {
                 let input=try AVCaptureDeviceInput(device:device)
-                guard s.canAddInput(input) else {self.finish("无法添加相机");return}
+                guard s.canAddInput(input) else {self.finish("Could not add the camera input.");return}
                 s.addInput(input)
                 s.sessionPreset = .inputPriority
                 try device.lockForConfiguration()
@@ -77,23 +77,23 @@ final class TestRun:NSObject, AVCaptureDataOutputSynchronizerDelegate {
                 self.v.alwaysDiscardsLateVideoFrames=true
                 self.d.alwaysDiscardsLateDepthData=true
                 self.d.isFilteringEnabled=false
-                guard s.canAddOutput(self.v) else {self.finish("无法配置视频");return}
+                guard s.canAddOutput(self.v) else {self.finish("Could not configure video output.");return}
                 s.addOutput(self.v)
-                guard s.canAddOutput(self.d) else {self.finish("无法配置深度");return}
+                guard s.canAddOutput(self.d) else {self.finish("Could not configure depth output.");return}
                 s.addOutput(self.d)
                 let sync=AVCaptureDataOutputSynchronizer(dataOutputs:[self.v,self.d])
                 self.sync=sync;sync.setDelegate(self,queue:self.q)
                 s.startRunning()
-                guard s.isRunning else {self.finish("相机未启动");return}
+                guard s.isRunning else {self.finish("The camera did not start.");return}
                 self.start=ProcessInfo.processInfo.systemUptime+2
                 self.q.asyncAfter(deadline:.now()+12) {
                     let size=device.activeFormat.formatDescription.dimensions
-                    self.finish("RGB \(self.video.rate) · 深度 \(self.depth.rate) fps\n同组有效 \(self.paired.rate) fps · \(self.paired.count) 对\n实际视频格式 \(size.width)×\(size.height)")
+                    self.finish("RGB \(self.video.rate) · Depth \(self.depth.rate) fps\nMatched RGB and depth: \(self.paired.rate) fps (\(self.paired.count) pairs)\nVideo resolution: \(size.width)×\(size.height)")
                 }
             } catch {self.finish(error.localizedDescription)}
         }
     }
-    func cancel(){q.async{self.finish("已停止")}}
+    func cancel(){q.async{self.finish("Stopped")}}
     private func finish(_ message:String) {
         guard let done=completion else {return}
         completion=nil;sync?.setDelegate(nil,queue:nil);sync=nil
@@ -122,21 +122,21 @@ struct Home:View {
     @State private var running:String?
     @State private var test:TestRun?
     @State private var device:AVCaptureDevice?
-    @State private var note="正在查询设备…"
+    @State private var note="Checking camera capabilities…"
     @State private var loaded=false
     func measure(_ m:Mode) {
         guard let device, running==nil else {return}
         running=m.label
         Task { @MainActor in
             let ok=await AVCaptureDevice.requestAccess(for:.video)
-            guard ok,phase != .background else {results[m.label]="请在设置中允许相机访问，并保持前台。";running=nil;return}
+            guard ok,phase != .background else {results[m.label]="Allow camera access in Settings and keep this app open.";running=nil;return}
             let r=TestRun()
             test=r
             r.run(device,m){value in results[m.label]=value;saveNumbers();running=nil;test=nil}
         }
     }
     func saveNumbers() {
-        let summary = ([note] + modes.map {m in m.label + " | " + m.detail + " | " + (results[m.label] ?? "待测")}).joined(separator:"\n")
+        let summary = ([note] + modes.map {m in m.label + " | " + m.detail + " | " + (results[m.label] ?? "Not tested")}).joined(separator:"\n")
         try? summary.write(to:URL.documentsDirectory.appendingPathComponent("rates.txt"),atomically:true,encoding:.utf8)
     }
     var body:some View {
@@ -145,8 +145,10 @@ struct Home:View {
                 LabPanel(lab:lab).disabled(running != nil)
                 Section {
                     Text(note).font(.headline)
-                    Text("ARKit 场景深度  ·  " + (ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) ? "支持" : "未报告支持"))
-                    Text("仅列出后置 LiDAR 相机可配深度的 RGB 格式。每档优先选深度帧率较高的组合。").font(.footnote).foregroundStyle(.secondary)
+                    Text("ARKit scene depth · " + (ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) ? "Supported" : "Unavailable"))
+                    if !modes.isEmpty {
+                        Text("Only rear camera formats with LiDAR depth are shown. Each mode favors a higher depth frame rate.").font(.footnote).foregroundStyle(.secondary)
+                    }
                 } header: { Text("HardLight  /  RGB + LiDAR") }
                 if !modes.isEmpty {
                     Section {
@@ -156,20 +158,20 @@ struct Home:View {
                                 Text(m.detail).font(.subheadline).foregroundStyle(.secondary)
                                 if let result=results[m.label] { Text(result).font(.callout.monospacedDigit()).foregroundStyle(.mint) }
                                 if running==m.label {
-                                    HStack {ProgressView();Text("预热 2 秒 + 测量 10 秒").font(.caption);Spacer();Button("停止"){test?.cancel()}.buttonStyle(.borderless)}
+                                    HStack {ProgressView();Text("2 s warm-up · 10 s test").font(.caption);Spacer();Button("Stop"){test?.cancel()}.buttonStyle(.borderless)}
                                 } else {
-                                    Button("开始测试"){measure(m)}.buttonStyle(.bordered).disabled(running != nil || !lab.stage.isEmpty)
+                                    Button("Run Test"){measure(m)}.buttonStyle(.bordered).disabled(running != nil || !lab.stage.isEmpty)
                                 }
                             }.padding(.vertical,5)
                         }
-                    } header:{Text("AVFoundation  /  可测模式")} footer:{Text("手动开始后才开启相机。请保持前台。仅统计帧时间，不录制、不上传。深度帧率指系统交付的深度图频率。")}
+                    } header:{Text("AVFoundation  /  Available Modes")} footer:{Text("Tap Run Test to start the camera and keep the app open. This test measures frame timing without saving or sending images. Depth fps counts the depth maps delivered per second.")}
                 }
                 let all=results.merging(lab.reports){_,b in b}
                 if !all.isEmpty {
-                    ShareLink(item:all.keys.sorted().map { $0+"\n"+(all[$0] ?? "") }.joined(separator:"\n\n")) {Label("分享测试数字",systemImage:"square.and.arrow.up")}
+                    ShareLink(item:all.keys.sorted().map { $0+"\n"+(all[$0] ?? "") }.joined(separator:"\n\n")) {Label("Share Test Results",systemImage:"square.and.arrow.up")}
                 }
             }
-            .navigationTitle("相机检测").tint(.mint).preferredColorScheme(.dark)
+            .navigationTitle("Camera Diagnostics").tint(.mint).preferredColorScheme(.dark)
             .onAppear {
                 guard !loaded else {return};loaded=true
                 let args=ProcessInfo.processInfo.arguments
@@ -181,10 +183,10 @@ struct Home:View {
                 device=AVCaptureDevice.default(.builtInLiDARDepthCamera,for:.video,position:.back)
                 defer { saveNumbers() }
                 modes=modesFor(device)
-                if device==nil {note="未发现后置 LiDAR 相机";return}
+                if device==nil {note="No rear LiDAR camera found.";return}
                 let full=modes.filter{$0.size.width==1920 && $0.size.height==1080}
-                if let top=full.first {note="1080p 可配深度的最高视频档位  ·  \(top.hz) fps"}
-                else {note="未列出可配深度的 1080p 格式"}
+                if let top=full.first {note="Max 1080p video rate with depth · \(top.hz) fps"}
+                else {note="No 1080p formats with depth available."}
             }
             .onChange(of:phase){_,new in if new == .background {test?.cancel();lab.stop()}}
         }
@@ -213,7 +215,7 @@ final class ARProbe:NSObject, ARSessionDelegate {
         config.frameSemantics = .sceneDepth
         config.planeDetection=[]
         config.environmentTexturing = .none
-        mode="目标 \(Int(format.imageResolution.width))×\(Int(format.imageResolution.height)) @ \(format.framesPerSecond)"
+        mode="Target \(Int(format.imageResolution.width))×\(Int(format.imageResolution.height)) at \(format.framesPerSecond) fps"
         completion=done
         session.delegateQueue = .main
         session.delegate=self
@@ -246,7 +248,7 @@ final class ARProbe:NSObject, ARSessionDelegate {
         lastMap=map
     }
     func session(_ session:ARSession,didFailWithError error:Error){end(error.localizedDescription)}
-    func sessionWasInterrupted(_ session:ARSession){end("测试被系统打断")}
+    func sessionWasInterrupted(_ session:ARSession){end("The system interrupted the test.")}
     func end(_ message:String?=nil){
         guard active else{return}
         active=false;session.pause();session.delegate=nil;lastMap=Data()
@@ -255,10 +257,10 @@ final class ARProbe:NSObject, ARSessionDelegate {
         let report=[
             mode,
             "RGB \(rgbSize) · \(video.rate) fps (\(video.count))",
-            "深度 \(depthSize) · \(depth.rate) fps (\(depth.count))",
-            "相邻深度图完全相同 \(same) 次 · 比较 \(max(0,changed.count+same-1)) 次",
-            "帧间隔 P95 \(rateText(p95)) ms · 追踪受限 \(limited) 帧",
-            "时长 \(rateText((video.last ?? 0)-(video.first ?? 0))) s"
+            "Depth \(depthSize) · \(depth.rate) fps (\(depth.count))",
+            "Identical consecutive depth maps: \(same) of \(max(0,changed.count+same-1)) pairs",
+            "P95 frame interval: \(rateText(p95)) ms · Limited tracking: \(limited) frames",
+            "Duration: \(rateText((video.last ?? 0)-(video.first ?? 0))) s"
         ].joined(separator:"\n")
         completion?(message ?? report); completion=nil
     }
@@ -275,7 +277,7 @@ final class WireProbe {
         queue.async {
             let result:String
             do {result=try self.serve(progress)} catch {
-                result=self.stopped ? "已停止" : "连接未完成 · \(error)\n请检查 USB 数据线和 Mac 测速程序。"
+                result=self.stopped ? "Stopped" : "Connection failed · \(error)\nCheck the USB data cable and the test program on your Mac."
             }
             DispatchQueue.main.async{done(result)}
         }
@@ -295,7 +297,7 @@ final class WireProbe {
             ptr.withMemoryRebound(to:sockaddr.self,capacity:1){ Darwin.bind(server,$0,socklen_t(MemoryLayout<sockaddr_in>.size)) }
         }
         guard bound==0,listen(server,1)==0 else{throw BenchError.io}
-        DispatchQueue.main.async{status("等待 Mac · 60 秒内连接")}
+        DispatchQueue.main.async{status("Waiting for Mac · Connect within 60 s")}
         var f=pollfd(fd:server,events:Int16(POLLIN),revents:0)
         let deadline=nowHL()+60
         while !stopped && nowHL()<deadline && poll(&f,1,200)<=0 {}
@@ -330,7 +332,7 @@ final class WireProbe {
             let op=try byte()
             if op != previous {
                 previous=op
-                let titles=["小包往返","iPhone → Mac","Mac → iPhone","1080p 单帧","4K 单帧","深度图单帧","压缩帧样本","保存结果"]
+                let titles=["Small packet round trip","iPhone → Mac","Mac → iPhone","Single 1080p frame","Single 4K frame","Single depth map","Compressed frame sample","Saving results"]
                 if op<8 {let label=titles[Int(op)];DispatchQueue.main.async{status(label)}}
             }
             switch op {
@@ -372,66 +374,68 @@ final class WireProbe {
     }
     var best:ARConfiguration.VideoFormat? {formats.first(where:{$0.framesPerSecond==60 && $0.imageResolution.width==1920}) ?? formats.first}
     var alternate:ARConfiguration.VideoFormat? {formats.first(where:{$0.imageResolution.width==3840})}
+    // Saved reports contain formatted text. Keep older reports in their original language.
+    private func reportKey(_ name:String)->String {"report.en." + name}
     init(){
-        for key in ["ARKit","ARKit 4K","USB","ARKit + USB"] {reports[key]=UserDefaults.standard.string(forKey:key)}
+        for key in ["ARKit","ARKit 4K","USB","ARKit + USB"] {reports[key]=UserDefaults.standard.string(forKey:reportKey(key))}
     }
     func finish(_ name:String,_ text:String){
         UIApplication.shared.isIdleTimerDisabled=false
         stage="";ar=nil;wire=nil;live=nil;age=nil
         reports[name]=text
-        UserDefaults.standard.set(text,forKey:name)
+        UserDefaults.standard.set(text,forKey:reportKey(name))
         let info=reports.keys.sorted().map{ $0+"\n"+(reports[$0] ?? "") }.joined(separator:"\n\n")
         try? info.write(to:URL.documentsDirectory.appendingPathComponent("bench.txt"),atomically:true,encoding:.utf8)
     }
     func runAR(_ four:Bool=false){
         let name=four ? "ARKit 4K":"ARKit"
         guard stage.isEmpty else{return}
-        guard let format=four ? alternate:best else{finish(name,"未列出对应 AR 格式");return}
-        stage="检查相机权限"
+        guard let format=four ? alternate:best else{finish(name,"No matching ARKit format found.");return}
+        stage="Checking camera access…"
         Task { @MainActor in
-            guard await AVCaptureDevice.requestAccess(for:.video),UIApplication.shared.applicationState != .background else{finish(name,"请允许相机访问并保持前台");return}
+            guard await AVCaptureDevice.requestAccess(for:.video),UIApplication.shared.applicationState != .background else{finish(name,"Allow camera access and keep this app open.");return}
             guard !stage.isEmpty else{return}
             UIApplication.shared.isIdleTimerDisabled=true
-            stage="ARKit · 预热 3 秒 + 采样 15 秒"
+            stage="ARKit · 3 s warm-up · 15 s test"
             let probe=ARProbe();ar=probe
             probe.begin(format){[weak self=self] text in self?.finish(name,text)}
         }
     }
     func runAge(_ mode:String){
         guard stage.isEmpty,["arDepth","arLean","arRGB","avDepth","avRGB"].contains(mode) else{return}
-        stage="测量相机交付 · "+mode+" · 18 秒"
+        stage="Timing camera delivery · "+mode+" · 18 s"
         Task { @MainActor in
-            guard await AVCaptureDevice.requestAccess(for:.video),UIApplication.shared.applicationState != .background else{finish("交付延迟","请先允许相机访问");return}
+            guard await AVCaptureDevice.requestAccess(for:.video),UIApplication.shared.applicationState != .background else{finish("Camera delivery latency","Allow camera access first.");return}
             guard !stage.isEmpty else{return}
             UIApplication.shared.isIdleTimerDisabled=true
             let a=CaptureAge();age=a
-            a.begin(mode) { [weak self=self] result in self?.finish("交付延迟",result) }
+            a.begin(mode) { [weak self=self] result in self?.finish("Camera delivery latency",result) }
         }
     }
     func runLive(_ token:String){
         let name="ARKit + USB"
         guard stage.isEmpty else{return}
-        guard let f=formats.first(where:{$0.framesPerSecond==60 && $0.imageResolution==CGSize(width:1920,height:1440)}) else{finish(name,"无对应 ARKit 档位");return}
-        stage="准备 1920×1440 实帧传输"
+        guard let f=formats.first(where:{$0.framesPerSecond==60 && $0.imageResolution==CGSize(width:1920,height:1440)}) else{finish(name,"ARKit does not support 1920×1440 at 60 fps on this device.");return}
+        stage="Preparing the 1920×1440 camera stream…"
         Task { @MainActor in
-            guard await AVCaptureDevice.requestAccess(for:.video),UIApplication.shared.applicationState != .background else{finish(name,"请允许相机访问并保持前台");return}
+            guard await AVCaptureDevice.requestAccess(for:.video),UIApplication.shared.applicationState != .background else{finish(name,"Allow camera access and keep this app open.");return}
             guard !stage.isEmpty else{return}
             UIApplication.shared.isIdleTimerDisabled=true
             let l=LiveStream();live=l
             let secs=Int(ProcessInfo.processInfo.environment["HL_SECONDS"] ?? "60") ?? 60
             l.begin(f,token,secs,status:{ [weak self=self] s in self?.stage=s },completion:{[weak self=self] text in self?.finish(name,text)})
-            if l.continuous {stage="正在连接 Mac · 等待 USB 验证"}
+            if l.continuous {stage="Connecting to Mac · Verifying USB…"}
         }
     }
     func runUSB(){
         guard stage.isEmpty else{return}
         UIApplication.shared.isIdleTimerDisabled=true
-        stage="准备 USB 测试"
+        stage="Preparing USB test…"
         let w=WireProbe();wire=w
         w.run(progress:{ [weak self=self] s in self?.stage=s },done:{[weak self=self] text in self?.finish("USB",text)})
     }
     func stop(){
-        ar?.end("已停止");wire?.cancel();live?.cancel();age?.cancel()
+        ar?.end("Stopped");wire?.cancel();live?.cancel();age?.cancel()
         if wire==nil && live==nil {stage=""}
     }
 }
@@ -444,16 +448,16 @@ struct LabPanel:View {
                 if lab.live?.continuous == true {
                     VStack(alignment:.leading,spacing:10) {
                         Label(lab.stage,systemImage:"video.fill").font(.headline).foregroundStyle(.mint)
-                        Text("后置摄像头与 LiDAR · 仅发送至配对 Mac。切到后台或断开 USB 会停止。").font(.subheadline)
-                        Button("停止传输",role:.destructive){lab.stop()}.buttonStyle(.borderedProminent)
+                        Text("The rear camera and LiDAR stream only to your paired Mac. Leave this app or disconnect USB to stop.").font(.subheadline)
+                        Button("Stop Streaming",role:.destructive){lab.stop()}.buttonStyle(.borderedProminent)
                     }.padding(.vertical,6)
                 } else {
-                    HStack {ProgressView();Text(lab.stage).font(.subheadline);Spacer();Button("停止"){lab.stop()}.buttonStyle(.borderless)}
+                    HStack {ProgressView();Text(lab.stage).font(.subheadline);Spacer();Button("Stop"){lab.stop()}.buttonStyle(.borderless)}
                 }
             } else {
-                Button("测 ARKit · 高频模式"){lab.runAR()}.buttonStyle(.borderedProminent)
-                if lab.alternate != nil {Button("测 ARKit · 4K"){lab.runAR(true)}.buttonStyle(.bordered)}
-                Button("测 USB · 连接 Mac"){lab.runUSB()}.buttonStyle(.bordered)
+                Button("Test ARKit · High Frame Rate"){lab.runAR()}.buttonStyle(.borderedProminent)
+                if lab.alternate != nil {Button("Test ARKit · 4K"){lab.runAR(true)}.buttonStyle(.bordered)}
+                Button("Test USB · Connect to Mac"){lab.runUSB()}.buttonStyle(.bordered)
             }
             ForEach(lab.reports.keys.sorted(),id:\.self) { k in
                 VStack(alignment:.leading,spacing:6){
@@ -461,7 +465,7 @@ struct LabPanel:View {
                     Text(lab.reports[k] ?? "").font(.footnote.monospacedDigit()).textSelection(.enabled)
                 }
             }
-        } header:{Text("HardLight  /  实机测试  1.6")} footer:{Text("在配对 Mac 上选择 Spin 或 Spatial 开始实时传输。相机图像、深度与竖直方向仅经 USB 发送到 Mac 内存，不保存。USB 单测使用合成数据。")}
+        } header:{Text("HardLight 1.6  /  Device Tests")} footer:{Text("On your paired Mac, choose a LiDAR mode and click Start USB. Camera images, depth maps and orientation data travel over USB. This app does not save camera frames. The USB test uses synthetic data.")}
     }
 }
 
@@ -495,7 +499,7 @@ final class LiveStream:NSObject, ARSessionDelegate {
     }
     func cancel(){
         interrupt()
-        capture.async{self.finish("已停止")}
+        capture.async{self.finish("Stopped")}
     }
     // Runs between complete packet/ACK exchanges, even if ARKit stops
     // producing depth maps. Peeking never consumes bytes on the wire.
@@ -515,7 +519,7 @@ final class LiveStream:NSObject, ARSessionDelegate {
             }
             if disconnected {
                 self.interrupt()
-                self.capture.async{self.finish("Mac 已断开 · 相机已停止")}
+                self.capture.async{self.finish("Mac disconnected. Camera stopped.")}
             } else {self.watchPeer()}
         }
     }
@@ -591,12 +595,12 @@ final class LiveStream:NSObject, ARSessionDelegate {
         duration=Double(max(10,min(120,seconds)))
         io.async {
             do {try self.openLink(token)} catch {
-                self.closeLink(self.stopped ? "已停止":"USB 连接失败 · \(error)")
+                self.closeLink(self.stopped ? "Stopped":"USB connection failed · \(error)")
                 return
             }
             if self.continuous {self.watchPeer()}
             self.capture.async {
-                guard !self.stopped else{self.io.async{self.closeLink("已停止")};return}
+                guard !self.stopped else{self.io.async{self.closeLink("Stopped")};return}
                 let c=ARWorldTrackingConfiguration()
                 c.videoFormat=format;c.frameSemantics = .sceneDepth
                 c.worldAlignment = .gravity
@@ -607,9 +611,9 @@ final class LiveStream:NSObject, ARSessionDelegate {
                 self.start=nowHL()+3
                 self.ar.run(c,options:[.resetTracking,.removeExistingAnchors])
                 if self.continuous {
-                    DispatchQueue.main.async{status("Spatial · USB 实时传输中")}
+                    DispatchQueue.main.async{status("Streaming to Mac over USB")}
                 } else {
-                    DispatchQueue.main.async{status("实帧传输 · 3 秒预热 + \(Int(self.duration)) 秒")}
+                    DispatchQueue.main.async{status("Live stream · 3 s warm-up · \(Int(self.duration)) s test")}
                     self.capture.asyncAfter(deadline:.now()+self.duration+3){[weak self=self] in self?.finish(nil)}
                 }
             }
@@ -638,7 +642,7 @@ final class LiveStream:NSObject, ARSessionDelegate {
                     bytes.append(c)
                 }
                 self.closeLink(String(decoding:bytes,as:UTF8.self))
-            } catch {self.closeLink("测试结束，未收到 Mac 报告")}
+            } catch {self.closeLink("Test complete. No report received from the Mac.")}
         }
     }
     private func plane(_ base:UnsafeMutableRawPointer?,_ stride:Int,_ row:Int,_ height:Int)throws{
@@ -702,14 +706,14 @@ final class LiveStream:NSObject, ARSessionDelegate {
             guard !self.stopped else{return}
             do {try self.transmit(v,z,seq,stamp,callback,limited,heat,k,quality,up)}
             catch {
-                let reason=self.stopped ? "已停止":self.continuous ? "USB 连接中断 · 相机已停止":"传输中断 · \(error)"
+                let reason=self.stopped ? "Stopped":self.continuous ? "USB disconnected. Camera stopped.":"Stream interrupted · \(error)"
                 self.interrupt()
                 self.capture.async{self.finish(reason)}
             }
         }
     }
     func session(_ session:ARSession,didFailWithError error:Error){finish(error.localizedDescription)}
-    func sessionWasInterrupted(_ session:ARSession){finish("ARKit 中断")}
+    func sessionWasInterrupted(_ session:ARSession){finish("ARKit session interrupted.")}
 }
 
 // Compare the phone-side delivery times without USB or image recording.
@@ -785,14 +789,14 @@ final class CaptureAge:NSObject,AVCaptureVideoDataOutputSampleBufferDelegate,AVC
         if let depth=frame.sceneDepth {sample("depth",frame.timestamp,t,depth.depthMap)}
     }
     func session(_ session:ARSession,didFailWithError error:Error){end(error.localizedDescription)}
-    func cancel(){q.async {self.end("已停止")}}
+    func cancel(){q.async {self.end("Stopped")}}
     private func end(_ reason:String?){
         guard let fn=done else{return}
         done=nil
         if kind.hasPrefix("ar"){ar.pause();ar.delegate=nil}
         if s.isRunning {s.stopRunning()}
         v.setSampleBufferDelegate(nil,queue:nil);z.setDelegate(nil,callbackQueue:nil)
-        var status=reason ?? "\(kind) · 已统计 \(rows.count-1) 个样本"
+        var status=reason ?? "\(kind) · \(rows.count-1) samples"
         if reason==nil {
             let url=URL.documentsDirectory.appendingPathComponent("age-\(kind).csv")
             do {try rows.joined(separator:"\n").write(to:url,atomically:true,encoding:.utf8)}

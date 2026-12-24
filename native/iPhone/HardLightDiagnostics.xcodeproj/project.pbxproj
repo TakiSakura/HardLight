@@ -30,13 +30,12 @@
 			<key>compatibilityVersion</key>
 			<string>Xcode 14.0</string>
 			<key>developmentRegion</key>
-			<string>zh-Hans</string>
+			<string>en</string>
 			<key>isa</key>
 			<string>PBXProject</string>
 			<key>knownRegions</key>
 			<array>
 				<string>en</string>
-				<string>zh-Hans</string>
 				<string>Base</string>
 			</array>
 			<key>mainGroup</key>
@@ -199,7 +198,7 @@
 				<key>INFOPLIST_KEY_CFBundleDisplayName</key>
 				<string>HardLight Test</string>
 				<key>INFOPLIST_KEY_NSCameraUsageDescription</key>
-				<string>用于检测相机与 LiDAR，或通过 USB 向配对 Mac 实时传输图像和深度。画面不保存。</string>
+				<string>HardLight uses the camera to test RGB and LiDAR capture and stream images and depth maps to your paired Mac over USB. This app does not save camera frames.</string>
 				<key>INFOPLIST_KEY_UIApplicationSceneManifest_Generation</key>
 				<string>YES</string>
 				<key>INFOPLIST_KEY_UILaunchScreen_Generation</key>
@@ -253,7 +252,7 @@
 				<key>INFOPLIST_KEY_CFBundleDisplayName</key>
 				<string>HardLight Test</string>
 				<key>INFOPLIST_KEY_NSCameraUsageDescription</key>
-				<string>用于检测相机与 LiDAR，或通过 USB 向配对 Mac 实时传输图像和深度。画面不保存。</string>
+				<string>HardLight uses the camera to test RGB and LiDAR capture and stream images and depth maps to your paired Mac over USB. This app does not save camera frames.</string>
 				<key>INFOPLIST_KEY_UIApplicationSceneManifest_Generation</key>
 				<string>YES</string>
 				<key>INFOPLIST_KEY_UILaunchScreen_Generation</key>
